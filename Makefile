@@ -55,8 +55,8 @@ map: install
 # Tester package: the DLL, the mapper, the example ini and INSTALL.md.
 dist: $(DLL) $(MAPPER)
 	rm -rf build/dist && mkdir -p build/dist
-	cp $(DLL) $(MAPPER) isuka_mod.ini.example INSTALL.md build/dist/
-	rm -f $(DIST) && cd build/dist && zip -q ../$(notdir $(DIST)) *
+	cp $(DLL) $(MAPPER) isuka_mod.ini.example INSTALL.md install.sh build/dist/
+	rm -f build/isuka-mod-*.zip && cd build/dist && zip -q ../$(notdir $(DIST)) *
 	@echo "Package: $(DIST)"
 
 uninstall:

@@ -189,7 +189,7 @@ macros such as `P+K`), replacing both stages. See `isuka_mod.ini.example`;
 `make install` copies it if no ini exists. Pressed buttons are logged as
 `joystick N button M pressed`, to find their numbers.
 
-Easiest: **`make map`** runs `isuka_mapper.exe` (installed next to the game)
+Easiest: press **F10** in game. Or **`make map`** runs `isuka_mapper.exe` (installed next to the game)
 with Proton in the game's prefix, so its numbers match what the game sees. It
 asks for each action in turn (press the button you want; Esc skips,
 Backspace goes back, Enter saves and quits) and writes the `[playerN]`
@@ -197,7 +197,8 @@ sections. Run it again any time to remap. Without `make`, add
 `isuka_mapper.exe` to Steam as a non-Steam game, forced to the same Proton
 version as Isuka (9.0 Beta).
 
-In game: **F8** toggles the new controls on/off (original controls when off),
+In game: **F10** opens the mapper (the mapping reloads when it closes), **F8**
+toggles the new controls on/off (original controls when off),
 **F9** writes a MARK line to the log (and dumps live effect objects).
 
 Each run writes `isuka_mod.log` next to `ggdx.exe`. If that file appears, the

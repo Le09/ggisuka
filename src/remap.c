@@ -140,8 +140,48 @@ static void action_masks(int pad, uint32_t masks[6])
     }
 }
 
+/* F10 in game: open isuka_mapper.exe (it runs in the game's own Wine/Proton
+ * prefix this way, nothing to set up), and reload the mapping when it closes. */
+static HANDLE g_mapper;
+static int g_f10_down;
+
+static void mapper_frame(void)
+{
+    if (g_mapper && WaitForSingleObject(g_mapper, 0) == WAIT_OBJECT_0) {
+        CloseHandle(g_mapper);
+        g_mapper = NULL;
+        log_msg("remap: mapper closed, reloading isuka_mod.ini");
+        remap_load();
+    }
+    int key = (GetAsyncKeyState(VK_F10) & 0x8000) != 0;
+    if (key && !g_f10_down && !g_mapper) {
+        char exe[MAX_PATH], dir[MAX_PATH], cmd[MAX_PATH + 32];
+        DWORD len = GetModuleFileNameA(NULL, exe, sizeof exe);
+        char *slash = (len && len < sizeof exe) ? strrchr(exe, '\\') : NULL;
+        if (slash && (size_t)(slash - exe) + sizeof "\\isuka_mapper.exe" <= sizeof exe) {
+            *slash = 0;
+            lstrcpynA(dir, exe, sizeof dir);
+            strcpy(slash, "\\isuka_mapper.exe");
+            snprintf(cmd, sizeof cmd, "\"%s\" --from-game", exe);
+            STARTUPINFOA si;
+            memset(&si, 0, sizeof si);
+            si.cb = sizeof si;
+            PROCESS_INFORMATION pi;
+            if (CreateProcessA(exe, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi)) {
+                CloseHandle(pi.hThread);
+                g_mapper = pi.hProcess;
+                log_msg("remap: mapper opened (F10)");
+            } else {
+                log_msg("remap: can't start %s (error %lu)", exe, GetLastError());
+            }
+        }
+    }
+    g_f10_down = key;
+}
+
 void remap_frame(void)
 {
+    mapper_frame();
     void **devs = (void **)GGDX_JOYSTICKS;
     for (int p = 0; p < 4; p++) {
         map_t *m = &g_map[p];

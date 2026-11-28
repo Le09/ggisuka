@@ -698,7 +698,13 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         return 1;
     if (!init_input(hwnd))
         snprintf(g_status, sizeof g_status, "DirectInput8 is unavailable.");
+    if (cmd && strstr(cmd, "--from-game")) {
+        /* Opened with F10 over a (possibly fullscreen) game: stay on top. */
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+        show = SW_SHOWNORMAL;
+    }
     ShowWindow(hwnd, show);
+    SetForegroundWindow(hwnd);
     SetTimer(hwnd, 1, 16, NULL);
 
     MSG m;
