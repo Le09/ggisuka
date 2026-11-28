@@ -10,11 +10,12 @@ already imports `DINPUT8.dll`, so it loads our DLL, which forwards DirectInput
 to the real system DLL and then patches and hooks game code in memory. No game
 files are modified on disk.
 
-> Status: **first gameplay build, untested.** Implemented at input level:
-> TURN → Guard, Guard + attack = lane switch, S1/S1b turn after holding back
-> (`TURN_DELAY_FRAMES`, in `src/controls.h`), S2 is native. Not yet done:
-> S4 Guard standing still blocks both sides, S5, S6. See
-> [`docs/re-notes.md`](docs/re-notes.md) for the reverse-engineering notes.
+> Status: **in development.** Working (tested): TURN → Guard, Guard + attack =
+> lane moves, S1/S1b turning after holding back, S2 (native). Built, untested:
+> Guard + 2 buttons = FD, guard indicator (purple barrier), FD barrier in green.
+> Not yet done: S4 Guard standing still blocks both sides, S5 Boost dashes.
+> Tunables in `src/controls.h`. Reverse-engineering notes in
+> [`docs/re-notes.md`](docs/re-notes.md).
 
 ---
 
@@ -40,7 +41,11 @@ Terms: **front** / **forward** = the direction the character faces,
 - The physical TURN button becomes **Guard**.
 - **Guard + back**: walk backward while **keeping your current orientation**
   (S1's turn doesn't happen).
-- **Guard + attack button = lane switch**, same as the original TURN + attack.
+- **Guard + one attack button = lane moves**, same as the original TURN + attack:
+  Guard+P lane switch, Guard+H lane switch + attack, Guard+S lane attack.
+- **Guard + two attack buttons = Faultless Defense** (3-button input, closest
+  to standard GG's guard + P+K). A single attack press waits
+  `LANE_WAIT_FRAMES` (2) for a second button before committing to a lane move.
 - Holding the Guard button is the **only** way to block (back no longer
   guards), apart from the short S1b window.
 
@@ -68,6 +73,8 @@ Terms: **front** / **forward** = the direction the character faces,
 ### S6 — Guard indicator
 - While Guard is **active**, the character shows a visual indicator. It's
   clearly visible but **less strong than the Faultless Defense** effect.
+- Implementation: the FD barrier effect. Guard = **purple** (the game's
+  original FD colour, at lower alpha); real FD = **green** (recoloured).
 - "Active" means the guard can actually work right now, not just that the
   button is held. Example: during a backdash the indicator is **off** (and
   guard doesn't work), even with Guard pressed.
@@ -93,6 +100,8 @@ engine works.
 - *2026-11-28* — Initial spec (S1–S6).
 - *2026-11-28* — Answered Q1 → new rule S1b (turn delay doubles as a guard
   window). Answered Q2 → Guard button is the only way to block (folded into S3).
+- *2026-11-28* — Answered Q8 → FD = Guard + two attack buttons (S3); indicator
+  colours: guard purple, FD green (S6).
 - *2026-11-28* — Answered Q6 → lane switch stays TURN (now Guard) + attack (folded into S3).
 
 ---
@@ -110,6 +119,8 @@ src/
   game.h             known addresses / struct offsets for ggdx.exe (fill as RE progresses)
   mod.c / mod.h      hook installation (frame hook at 0x4EBFD9)
   controls.c / .h    S1/S1b/S3 input rewriting, run every frame
+  indicator.c / .h   S6 guard barrier (purple) + FD barrier recolour (green)
+  thunks.S           asm glue: effect spawn call, guard barrier draw callback
   probe.c / .h       diagnostic logger (state changes per player, F9 = MARK)
 tools/ghidra/
   DumpDecomp.java    headless script: decompiles all functions to ghidra/out/
@@ -147,6 +158,9 @@ the game's Steam **Properties → Launch Options**:
 WINEDLLOVERRIDES="dinput8=n,b" %command%
 ```
 
+In game: **F8** toggles the new controls on/off (original controls when off),
+**F9** writes a MARK line to the log (and dumps live effect objects).
+
 Each run writes `isuka_mod.log` next to `ggdx.exe`. If that file appears, the
 mod loaded.
 
@@ -171,4 +185,4 @@ startup and turns off all patches (input still works) if it doesn't match.
 4. **P3** ◐ S1/S1b facing follows input + turn-delay guard window, S2 backdash orientation.
 5. **P4** S3/S4 guard walk-back and front/back guard coverage.
 6. **P5** S5 Boost mode dashes.
-7. **P6** S6 guard indicator.
+7. **P6** ◐ S6 guard indicator (built, untested).

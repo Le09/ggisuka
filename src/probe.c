@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "game.h"
@@ -18,6 +19,7 @@ typedef struct {
 
 static snap_t g_prev[4];
 static unsigned g_frame;
+void probe_pools(int dump_all);
 static int g_mark_down;
 
 static int readable(const void *p, unsigned len)
@@ -65,9 +67,11 @@ void probe_frame(void)
     g_frame++;
 
     int mark = (GetAsyncKeyState(VK_F9) & 0x8000) != 0;
-    if (mark && !g_mark_down)
+    int marked = mark && !g_mark_down;
+    if (marked)
         log_msg("---- MARK (F9) frame %u ----", g_frame);
     g_mark_down = mark;
+    probe_pools(marked);
 
     for (int i = 0; i < 4; i++) {
         snap_t s;
@@ -87,5 +91,58 @@ void probe_frame(void)
                 log_msg("f%u P%d gone", g_frame, i);
         }
         *p = s;
+    }
+}
+
+/* ---- Object pool watcher (finding the FD barrier effect) ---- */
+
+typedef struct {
+    uint32_t ptr_addr;
+    int n;
+    char tag;
+} pool_t;
+
+static const pool_t g_pools[] = {
+    {GGDX_POOL_MAIN_PTR, GGDX_POOL_MAIN_N, 'M'},
+    {GGDX_POOL_B_PTR, GGDX_POOL_B_N, 'B'},
+    {GGDX_POOL_FX_PTR, GGDX_POOL_FX_N, 'E'},
+};
+
+/* Signature per object: first 0x14 bytes (id, facing, flags, pending, ..., action). */
+static uint8_t g_sig[3][GGDX_POOL_FX_N][0x14];
+
+static int obj_live(const uint8_t *sig)
+{
+    for (int k = 0; k < 0x14; k++)
+        if (sig[k])
+            return 1;
+    return 0;
+}
+
+void probe_pools(int dump_all)
+{
+    for (int p = 0; p < 3; p++) {
+        const uint8_t *base = *(const uint8_t *const *)g_pools[p].ptr_addr;
+        if (!base || !readable(base, g_pools[p].n * GGDX_PLAYER_STRIDE))
+            continue;
+        for (int i = 0; i < g_pools[p].n; i++) {
+            const uint8_t *o = base + i * GGDX_PLAYER_STRIDE;
+            uint8_t *prev = g_sig[p][i];
+            int was = obj_live(prev), is = obj_live(o);
+            uint16_t id, act;
+            memcpy(&id, o, 2);
+            memcpy(&act, o + PL_OFF_ACTION, 2);
+            if (is && (!was || memcmp(prev, o, 2) || memcmp(prev + PL_OFF_ACTION, o + PL_OFF_ACTION, 2)))
+                log_msg("f%u obj %c%d %s id=%04x act=%04x", g_frame, g_pools[p].tag, i,
+                        was ? "chg" : "NEW", id, act);
+            else if (!is && was)
+                log_msg("f%u obj %c%d gone", g_frame, g_pools[p].tag, i);
+            if (is && dump_all && p > 0) {
+                char label[32];
+                snprintf(label, sizeof label, "dump %c%d", g_pools[p].tag, i);
+                log_hex(label, o, GGDX_PLAYER_STRIDE);
+            }
+            memcpy(prev, o, 0x14);
+        }
     }
 }

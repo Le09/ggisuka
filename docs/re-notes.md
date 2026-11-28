@@ -39,7 +39,7 @@ Status: ☐ not found · ◐ partial · ☑ confirmed
 | 9 | Backdash input detection                                          | ◐ | native double-tap back → act 0x10 | Not needed: spec reuses it |
 | 10 | Guard decision: "is holding back?" + front/back attack side check | ☐ |  | Core of S3/S4 |
 | 11 | Proximity guard trigger                                           | ☐ |  | S4, Q7 |
-| 12 | Faultless Defense visual effect spawn                             | ☐ |  | Template for S6 indicator |
+| 12 | Faultless Defense visual effect spawn                             | ☑ | effect 0x73 via `0x444D40`, draw `0x45A880` | Template for S6 indicator |
 | 13 | Boost mode quick-dash input                                       | ☐ |  | S5 |
 | 14 | Per-frame game update (a good place for the mod hook)             | ☑ | tick `0x4EBFD0`, hooked call at `0x4EBFD9` |  |
 
@@ -80,3 +80,17 @@ Status: ☐ not found · ◐ partial · ☑ confirmed
   turn 0x11, 5P/5K/5S/5H 0x18/0x19/0x1A/0x1C, TURN+P 0xB3 (or 0x7B, which hit the dummy),
   TURN+S 0xB6. Dummy hitstun 0x27 / 0x29. Flags bit 0x40000 only in neutral.
   The ext+0x86 / ext+0x9C reads stayed 0 throughout.
+- 2026-11-28 — **Faultless Defense** (probe + static):
+  - FD = act 0x35 (standing, back + macro). Tension u16 at ext+0x00 (10000 = full), FD handlers
+    (`0x43B570`, `0x43B5D0`) drain 25/frame. Per-character action handler tables indexed by
+    player+0x10 (dispatch switch on object id at `0x4522C0`, jump table `0x45300C`/`0x4531D4`).
+  - player+0x22: bit 0x08 = FD buttons held (`0x444DA0`), bit 0x40 = FD with tension (`0x444D70`).
+  - Barrier effect id 0x73 spawned by `0x444D40` → `0x4517B0` (EAX=id, ECX=owner, [esp+4]=params,
+    params[0] flags: 1 abs pos, 2 offset, 4 ..., 8 unique-per-owner, 0x80 mirrored facing).
+    Effect obj: +0x18 owner, +0x28 draw callback (cdecl obj), +0x04 |= 0x80000000 kills it.
+  - Barrier tick `0x450A60` (table `0x5D1E98`): follows owner (per-char offsets `0x51B854/70/8C`),
+    ends when owner+0x22 & 8 clears by spawning 0x74 (fade, draw `0x45A8D0`).
+  - Barrier draw `0x45A880`: `0x483FA0(ax=1)` blend mode, then `0x45A660(obj,0x200,0x500,1,
+    0xE0FF60FF,0x00FF80FF)` and `(obj,0x100,0x280,-1,0xE06060FF,0x000080FF)`. Fade colour
+    `or eax,0x9960FF` at `0x45A9B7`. Colours are ARGB immediates → patched to green.
+  - Object pools (`0x454FB0`): `*0x669C60` 12 objs (players first), `*0x669C64` 48, `*0x669E3C` 224.

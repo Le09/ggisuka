@@ -7,6 +7,7 @@
 #include "patch.h"
 #include "probe.h"
 #include "controls.h"
+#include "indicator.h"
 
 /* Spec features from README.md. Each one is installed only once the
  * addresses it depends on are known (non-zero in game.h). */
@@ -21,6 +22,7 @@ static void frame_hook(void)
 {
     g_orig_pad_update();
     controls_frame();
+    indicator_frame();
     probe_frame();
 }
 
@@ -47,16 +49,11 @@ static void install_boost_dash(void)         /* S5, roadmap P5 */
     log_msg("S5 boost dash: not implemented yet");
 }
 
-static void install_guard_indicator(void)    /* S6, roadmap P6 */
-{
-    log_msg("S6 guard indicator: not implemented yet");
-}
-
 void mod_init(void)
 {
     install_frame_hook();
     log_msg("controls: TURN->Guard, lane switch = Guard+attack, turn after %d frames of back",
             TURN_DELAY_FRAMES);
     install_boost_dash();
-    install_guard_indicator();
+    indicator_install();
 }

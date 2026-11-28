@@ -7,3 +7,11 @@ void controls_frame(void);
 
 /* Frames of holding back (no Guard) before the character turns (S1b). */
 #define TURN_DELAY_FRAMES 10
+
+/* Guard + one attack button waits this long for a second button (-> FD)
+ * before committing to a lane move. */
+#define LANE_WAIT_FRAMES 2
+
+/* Guard button physically held by player slot `idx` (0..3), this frame.
+ * 0 when the controls are toggled off. */
+int controls_guard_held(int idx);

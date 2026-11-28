@@ -7,7 +7,8 @@ LDLIBS  := -lkernel32 -luser32
 GAME_DIR ?= $(HOME)/.local/share/Steam/steamapps/common/GUILTY GEAR ISUKA
 
 SRCS := $(wildcard src/*.c)
-OBJS := $(SRCS:src/%.c=build/%.o)
+ASMS := $(wildcard src/*.S)
+OBJS := $(SRCS:src/%.c=build/%.o) $(ASMS:src/%.S=build/%.o)
 DLL  := build/dinput8.dll
 
 .PHONY: all clean install uninstall
@@ -19,6 +20,9 @@ build:
 
 build/%.o: src/%.c $(wildcard src/*.h) | build
 	$(CC) $(CFLAGS) -c $< -o $@
+
+build/%.o: src/%.S | build
+	$(CC) -c $< -o $@
 
 $(DLL): $(OBJS) src/dinput8.def
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) src/dinput8.def $(LDLIBS)

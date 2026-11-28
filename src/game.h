@@ -44,6 +44,25 @@ typedef struct {
 #define GGDX_PLAYER_STRIDE    0x144u      /* [C] */
 #define GGDX_PLAYER_ACTIVE    0x00664608u /* [I] u8[4], nonzero if player slot in use */
 
+/* ---- Effects ---- */
+#define FX_OFF_OWNER          0x18 /* [C] ptr to owning object */
+#define FX_OFF_DRAW           0x28 /* [C] draw callback, cdecl void(obj) */
+#define FX_ID_FD_BARRIER      0x73 /* [C] spawned by 0x444D40 */
+#define FX_ID_FD_FADE         0x74 /* [C] spawned by the barrier when FD ends */
+#define FX_SPAWN_UNIQUE       0x08 /* [C] spawn param flag: one per owner */
+#define FX_TICK_TABLE_FD_BARRIER 0x005D1E98u /* [C] handler ptr, id 0x73 act 0 */
+#define FX_FN_FD_BARRIER_TICK 0x00450A60u /* [C] */
+#define GGDX_FN_SPAWN         0x004517B0u /* [C] EAX=id ECX=owner [esp+4]=params -> obj */
+#define GGDX_FN_DRAW_BARRIER  0x0045A880u /* [C] two rings via 0x45A660, colours immediate */
+
+/* Object pools, all 0x144-byte objects, allocated by 0x454FB0. */
+#define GGDX_POOL_MAIN_PTR    0x00669C60u /* [C] 12 objects, players first */
+#define GGDX_POOL_MAIN_N      12
+#define GGDX_POOL_B_PTR       0x00669C64u /* [C] 48 objects (projectiles?) */
+#define GGDX_POOL_B_N         48
+#define GGDX_POOL_FX_PTR      0x00669E3Cu /* [C] 224 objects (effects?) */
+#define GGDX_POOL_FX_N        224
+
 #define PL_OFF_CHAR_ID        0x00 /* [I] u16, indexes per-character tables */
 #define PL_OFF_FACING         0x02 /* [C] u8: 1 = facing right, 0 = facing left (L/R swapped in GP_PAD) */
 #define PL_OFF_FACING_ALT     0x03 /* [C] u8: follows +2 one frame later; used when 0x661F0C != 0 */
@@ -61,12 +80,17 @@ typedef struct {
 #define ACT_5K           0x19 /* [C] */
 #define ACT_5S           0x1A /* [C] */
 #define ACT_5H           0x1C /* [C] */
+#define ACT_FD           0x35 /* [C] standing FD (back + FD buttons) */
 #define ACT_HITSTUN_A    0x27 /* [I] dummy hit by 5H */
 #define ACT_HITSTUN_B    0x29 /* [I] dummy hit by act 0x7B */
 #define ACT_LANE_P       0xB3 /* [C] TURN+P together */
 #define ACT_LANE_S       0xB6 /* [C] TURN+S together */
 #define ACT_TURN_P_HIT   0x7B /* [?] TURN+P, hit the dummy; lane-switch attack? */
 #define PL_FLAG_IDLE     0x00040000u /* [I] set only in neutral */
+#define PL_OFF_FLAGS22        0x22 /* [C] u8 */
+#define PL_F22_FD_BUTTONS     0x08 /* [C] FD buttons held (set by 0x444DA0); barrier lives while set */
+#define PL_F22_FD_ACTIVE      0x40 /* [I] FD with tension (0x444D70) */
+#define OBJ_FLAG_KILL         0x80000000u /* [C] obj+4: destroy at end of frame */
 #define PL_OFF_PAD_INDEX      0x1F /* [C] u8 controller index -> RAW_PAD[] */
 #define PL_OFF_EXT            0x24 /* [C] ptr to extended data (key config, ...) */
 #define PL_OFF_SLOT           0x140 /* [C] int, index into GP_PAD[] */
@@ -79,5 +103,6 @@ typedef struct {
 #define EXT_OFF_BTN4   0x4C /* [C] TURN (default 0x08) */
 #define EXT_OFF_TURN   EXT_OFF_BTN4
 #define EXT_OFF_BTN5   0x50 /* [?] 6th button, unassigned in default player config */
+#define EXT_OFF_TENSION 0x00 /* [C] u16, 10000 = full; FD drains 25/frame */
 #define EXT_OFF_IS_CPU 0x9D /* [I] u8, nonzero takes the CPU/replay input path */
 
