@@ -132,8 +132,8 @@ static void action_masks(int pad, uint32_t masks[6])
         if (!((const uint8_t *)GGDX_PLAYER_ACTIVE)[i])
             continue;
         uint8_t *pl = base + i * GGDX_PLAYER_STRIDE;
-        uint8_t *ext = *(uint8_t **)(pl + PL_OFF_EXT);
-        if (pl[PL_OFF_PAD_INDEX] == pad && ext) {
+        uint8_t *ext = player_ext(pl);
+        if (ext && pl[PL_OFF_PAD_INDEX] == pad) {
             memcpy(masks, ext + EXT_OFF_BTN0, 6 * sizeof(uint32_t));
             return;
         }

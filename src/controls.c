@@ -31,7 +31,7 @@ static void update_player(int i, uint8_t *pl)
     uint8_t pad = pl[PL_OFF_PAD_INDEX];
     if (pad >= 4)
         return;
-    uint8_t *ext = *(uint8_t **)(pl + PL_OFF_EXT);
+    uint8_t *ext = player_ext(pl);
     if (!ext || ext[EXT_OFF_IS_CPU])
         return;
 
@@ -126,8 +126,12 @@ static void update_player(int i, uint8_t *pl)
      * leaves the double-tap to the game, so backdash (S2) is untouched. */
     /* In Boost, T + direction is the dash: the injected TURN goes out with
      * no left/right on that frame, so it is a plain turn. */
+    /* Boost turns at once: its dashes are Guard + direction, and the guard
+     * window matters less against CPU enemies. The turn frame replaces the
+     * first frame of back (no walk-back start, no stop in the middle). */
+    int delay = boost ? 1 : TURN_DELAY_FRAMES;
     if (!guard && dirs == back && turnable(act)) {
-        if (++c->back_frames == TURN_DELAY_FRAMES) {
+        if (++c->back_frames == delay) {
             out |= turn_mask;
             if (boost)
                 out &= ~(PAD_LEFT | PAD_RIGHT);
@@ -187,7 +191,7 @@ static const uint8_t *hitter_of(const uint8_t *def)
      * fallback, the last attacker's player index at def+0x12E. */
     const uint8_t *h = *(const uint8_t *const *)(def + PL_OFF_HITTER);
     if (h)
-        return h;
+        return mem_ok(h, 0x144) ? h : NULL;
     const uint8_t *base = *(const uint8_t *const *)GGDX_POOL_MAIN_PTR;
     uint8_t i = def[PL_OFF_ATTACKER_IDX];
     return base && i < GGDX_POOL_MAIN_N ? base + i * GGDX_PLAYER_STRIDE : NULL;

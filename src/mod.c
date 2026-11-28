@@ -9,6 +9,7 @@
 #include "controls.h"
 #include "indicator.h"
 #include "remap.h"
+#include "crash.h"
 
 /* Spec features from README.md. Each one is installed only once the
  * addresses it depends on are known (non-zero in game.h). */
@@ -48,6 +49,7 @@ static void install_frame_hook(void)
 
 void mod_init(void)
 {
+    crash_install();
     remap_load();
     install_frame_hook();
     controls_install();

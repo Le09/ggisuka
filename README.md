@@ -108,7 +108,7 @@ engine works.
 - *2026-11-28* — Answered Q8 → FD = Guard + two attack buttons (S3); indicator
   colours: guard purple, FD green (S6).
 - *2026-11-28* — Answered Q6 → lane switch stays TURN (now Guard) + attack (folded into S3).
-- *2026-11-28* — S5: in Boost the S1b turn is sent as T alone (T + direction is the dash); Guard + direction sends T +
+- *2026-11-28* — S5: in Boost the S1b turn is instant (no delay) and sent as T alone (T + direction is the dash); Guard + direction sends T +
   direction (native dash). The 6th button is Boost's Jump (`JUMP` in the mapper/ini).
 - *2026-11-28* — Turn delay (S1b) 10 → 5 frames. Guard + forward does nothing (S3).
   Note: Isuka has no cross-ups natively (holding back blocks from every side,

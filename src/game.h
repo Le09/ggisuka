@@ -3,6 +3,7 @@
  * No ASLR: everything is at a fixed VA. Keep in sync with docs/re-notes.md.
  * Status tags: [C] confirmed in code, [I] inferred, [?] guess to verify. */
 #include <stdint.h>
+#include <windows.h>
 
 #define GGDX_IMAGE_BASE      0x00400000u
 #define GGDX_TIMEDATESTAMP   0x4406B5DBu
@@ -128,4 +129,20 @@ typedef struct {
 #define EXT_OFF_BTN5   0x50 /* [C] 6th button (default 0x04): Jump in Boost (FUN_00481090 -> FUN_00489AF0) */
 #define EXT_OFF_TENSION 0x00 /* [C] u16, 10000 = full; FD drains 25/frame */
 #define EXT_OFF_IS_CPU 0x9D /* [I] u8, nonzero takes the CPU/replay input path */
+
+/* Player slots can stay "active" with garbage data (e.g. after a GG Boost game
+ * over: ext pointer 0x3F800000 crashed the mod). Validate before following. */
+static inline int mem_ok(const void *p, size_t n)
+{
+    return p && (uintptr_t)p >= 0x10000 && !IsBadReadPtr(p, n);
+}
+
+/* The player's ext data (key config...), or NULL if the slot isn't sane. */
+static inline uint8_t *player_ext(const uint8_t *pl)
+{
+    if (!mem_ok(pl, 0x144))
+        return NULL;
+    uint8_t *ext = *(uint8_t *const *)(pl + PL_OFF_EXT);
+    return mem_ok(ext, 0x100) ? ext : NULL;
+}
 
