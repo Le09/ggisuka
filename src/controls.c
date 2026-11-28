@@ -4,6 +4,7 @@
 #include "controls.h"
 #include "game.h"
 #include "log.h"
+#include "patch.h"
 
 /* Per-controller state. Indexed by RAW_PAD index (player+0x1F). */
 typedef struct {
@@ -16,7 +17,9 @@ typedef struct {
 static ctl_t g_ctl[4];
 static int g_enabled = 1;
 static int g_guard_held[4];
+static int g_guard_walk_back[4]; /* Guard + back held this frame */
 static int g_toggle_down;
+static int g_boost_logged[4];
 
 static int turnable(uint16_t act)
 {
@@ -87,10 +90,43 @@ static void update_player(int i, uint8_t *pl)
         c->lane_wait = 0;
     }
 
+    /* Guard + forward does nothing (no walk). Forward still goes through with
+     * an attack button, for the lane moves (6T+H = guard cancel line change). */
+    uint32_t fwd = back == PAD_LEFT ? PAD_RIGHT : PAD_LEFT;
+    if (guard && !(out & (atk_mask | turn_mask)))
+        out &= ~fwd;
+    g_guard_walk_back[i] = guard && (dirs & back) && !(dirs & (fwd | PAD_DOWN));
+
+    /* S5, GG Boost: T + direction is the native quick dash, so Guard + a
+     * direction sends a one-frame TURN press with that direction, when Guard
+     * or a direction goes down. Back is facing-relative (keeps orientation).
+     * (The 6th KEY CONFIG button, ext+0x50, is Jump in Boost: FUN_00489AF0.) */
+    int boost = *(const int *)GGDX_SCENE == SCENE_BOOST;
+    if (boost) {
+        if (!g_boost_logged[i]) {
+            g_boost_logged[i] = 1;
+            uint32_t m[6];
+            memcpy(m, ext + EXT_OFF_BTN0, sizeof m);
+            log_msg("boost P%d masks P=%x K=%x S=%x H=%x T=%x jump=%x", i, m[0], m[1], m[2],
+                    m[3], m[4], m[5]);
+        }
+        uint32_t lr = dirs & (PAD_LEFT | PAD_RIGHT);
+        int guard_press = guard && !(c->prev_phys & turn_mask);
+        int dir_press = (lr & ~c->prev_phys) != 0;
+        if (guard && lr && (guard_press || dir_press) && n_atk == 0) {
+            out |= turn_mask | lr; /* lr: forward was stripped above (Guard + forward) */
+            log_msg("ctl P%d boost dash (%s)", i, lr == back ? "back" : "forward");
+        }
+    } else {
+        g_boost_logged[i] = 0;
+    }
+
     /* S1/S1b: holding back without Guard keeps the native walk-back (which
      * guards) for TURN_DELAY_FRAMES, then turns. Releasing inside the window
      * leaves the double-tap to the game, so backdash (S2) is untouched. */
-    if (!guard && dirs == back && turnable(act)) {
+    /* In Boost the injected TURN would hit the dash button (it's a TURN
+     * press with back held), so the native movement is left alone there. */
+    if (!boost && !guard && dirs == back && turnable(act)) {
         if (++c->back_frames == TURN_DELAY_FRAMES) {
             out |= turn_mask;
             log_msg("ctl P%d turn (act %02x)", i, act);
@@ -119,6 +155,7 @@ void controls_frame(void)
     }
     g_toggle_down = key;
     memset(g_guard_held, 0, sizeof g_guard_held);
+    memset(g_guard_walk_back, 0, sizeof g_guard_walk_back);
     if (!g_enabled)
         return;
 
@@ -135,4 +172,87 @@ void controls_frame(void)
 int controls_guard_held(int idx)
 {
     return idx >= 0 && idx < 4 && g_guard_held[idx];
+}
+
+/* Hit-time side check (S4). Isuka has no cross-ups (back blocks from every
+ * side), so the mod adds one, only when a hit actually lands: in the game's
+ * pending-hit resolution FUN_00458930, before it reads the guard bits. */
+uint32_t g_hit_cont = GGDX_FN_HIT_RESOLVE + 5; /* thunks.S jumps back here */
+
+static const uint8_t *hitter_of(const uint8_t *def)
+{
+    /* Same as FUN_00458930: def+0x60 (hitting object), else FUN_00446530's
+     * fallback, the last attacker's player index at def+0x12E. */
+    const uint8_t *h = *(const uint8_t *const *)(def + PL_OFF_HITTER);
+    if (h)
+        return h;
+    const uint8_t *base = *(const uint8_t *const *)GGDX_POOL_MAIN_PTR;
+    uint8_t i = def[PL_OFF_ATTACKER_IDX];
+    return base && i < GGDX_POOL_MAIN_N ? base + i * GGDX_PLAYER_STRIDE : NULL;
+}
+
+void __cdecl hit_guard_side(uint8_t *def)
+{
+    const uint8_t *base = *(const uint8_t *const *)GGDX_PLAYER_BASE_PTR;
+    if (!g_enabled || !def || !base || def < base || def >= base + 4 * GGDX_PLAYER_STRIDE ||
+        (def - base) % GGDX_PLAYER_STRIDE)
+        return;
+    int idx = (int)((def - base) / GGDX_PLAYER_STRIDE);
+    if (!def[PL_OFF_HIT_PENDING] || !(def[PL_OFF_FLAGS22] & PL_F22_GUARD_ANY))
+        return;
+    const uint8_t *h = hitter_of(def);
+    if (!h)
+        return;
+    int32_t my_x, x;
+    memcpy(&my_x, def + OBJ_OFF_X, 4);
+    memcpy(&x, h + OBJ_OFF_X, 4);
+    int32_t d = x - my_x; /* > 0: hitter to my right */
+    int behind = def[PL_OFF_FACING] ? d < 0 : d > 0;
+    log_msg("hit P%d guard=%02x walkback=%d hitter=%p dx=%d behind=%d", idx,
+            def[PL_OFF_FLAGS22] & 0x0F, g_guard_walk_back[idx], (const void *)h, d, behind);
+    if (behind && g_guard_walk_back[idx])
+        def[PL_OFF_FLAGS22] &= (uint8_t)~PL_F22_GUARD_ANY; /* hit from behind */
+}
+
+/* Guard decision hook (see _guard_dir_thunk): `v` is what FUN_0047F7E0
+ * returned, facing-relative pad bits (0x8000 = back). Runs every frame.
+ * Guard held -> guard (Isuka's back guard covers every side; walking back
+ * with Guard is narrowed to the front at hit time, see hit_guard_side).
+ * Down still selects crouch guard as usual. */
+uint32_t __cdecl guard_back_bits(uint32_t v, const uint8_t *pl)
+{
+    const uint8_t *base = *(const uint8_t *const *)GGDX_PLAYER_BASE_PTR;
+    if (!base || pl < base || pl >= base + 4 * GGDX_PLAYER_STRIDE ||
+        (pl - base) % GGDX_PLAYER_STRIDE)
+        return v;
+    int idx = (int)((pl - base) / GGDX_PLAYER_STRIDE);
+    if (!g_guard_held[idx])
+        return v;
+    return v | PAD_LEFT;
+}
+
+void guard_dir_thunk(void); /* thunks.S */
+void hit_entry_thunk(void); /* thunks.S */
+
+void controls_install(void)
+{
+    /* 0x480009: E8 call 0x47F7E0, inside the guard decision 0x47FFF0. */
+    const uint8_t *p = (const uint8_t *)GGDX_CALL_GUARD_DIR;
+    int32_t rel;
+    memcpy(&rel, p + 1, 4);
+    if (p[0] != 0xE8 || GGDX_CALL_GUARD_DIR + 5 + (uintptr_t)rel != GGDX_FN_GUARD_DIR) {
+        log_msg("guard hook: unexpected call site at %08x, not installed", GGDX_CALL_GUARD_DIR);
+        return;
+    }
+    if (patch_call(GGDX_CALL_GUARD_DIR, (void *)guard_dir_thunk, NULL))
+        log_msg("guard hook installed (Guard = hold back)");
+
+    /* FUN_00458930 entry: sub esp,8 / push ebx / push ebp. */
+    static const uint8_t entry[5] = {0x83, 0xEC, 0x08, 0x53, 0x55};
+    if (memcmp((const void *)GGDX_FN_HIT_RESOLVE, entry, 5)) {
+        log_msg("hit hook: unexpected bytes at %08x, not installed", GGDX_FN_HIT_RESOLVE);
+        return;
+    }
+    if (patch_jmp(GGDX_FN_HIT_RESOLVE, (void *)hit_entry_thunk, 5))
+        log_msg("hit hook installed (walking back with Guard: hit from behind)");
 }

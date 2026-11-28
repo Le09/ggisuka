@@ -21,7 +21,7 @@ enum {
 
 static const struct { const char *name; uint16_t bit; } g_names[] = {
     {"P", A_P}, {"K", A_K}, {"S", A_S}, {"H", A_H}, {"T", A_T}, {"TURN", A_T},
-    {"GUARD", A_T}, {"B6", A_B6}, {"START", A_START}, {"SELECT", A_SELECT},
+    {"GUARD", A_T}, {"B6", A_B6}, {"JUMP", A_B6}, {"START", A_START}, {"SELECT", A_SELECT},
 };
 
 /* Default KEY CONFIG pad bits (0x456DA0), used outside a match. */

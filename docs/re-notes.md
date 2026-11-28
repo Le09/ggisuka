@@ -37,10 +37,10 @@ Status: ☐ not found · ◐ partial · ☑ confirmed
 | 7 | Current action / state ID (walk, backdash, guard, hitstun…)       | ☑ | player+0x10 (u16), ids in game.h | Needed for S2, S6, Q4 |
 | 8 | Code that runs the TURN action                                    | ☐ | act 0x11; not `0x4897B0` (that is ext+0x50) | TURN pressed helper `0x481010` → callers `0x441580`, `0x441A00` |  |
 | 9 | Backdash input detection                                          | ◐ | native double-tap back → act 0x10 | Not needed: spec reuses it |
-| 10 | Guard decision: "is holding back?" + front/back attack side check | ☐ |  | Core of S3/S4 |
-| 11 | Proximity guard trigger                                           | ☐ |  | S4, Q7 |
+| 10 | Guard decision: "is holding back?" + front/back attack side check | ☑ | 0x47FFF0 (back from 0x47F7E0, call at 0x480009 hooked). No side check exists in the game (no cross-ups); the mod adds one, scanning attacks like 0x44BC80 | Core of S3/S4 |
+| 11 | Proximity guard trigger                                           | ◐ | FUN_0044BC80 scans enemy objects: team +0x12F, attack flags +0xE0 (0x2000 active), lane +0x10C, x +0xAC; distance flipped by facing | S4, Q7 |
 | 12 | Faultless Defense visual effect spawn                             | ☑ | effect 0x73 via `0x444D40`, draw `0x45A880` | Template for S6 indicator |
-| 13 | Boost mode quick-dash input                                       | ☐ |  | S5 |
+| 13 | Boost mode quick-dash input                                       | ◐ | scene `DAT_0060BFB4 == 0x25`; JUMP = pressed & ext+0x50 (6th button, FUN_00481090) -> FUN_00489AF0 (fwd 0x1C=9 / back 10 / neutral 7), air jump FUN_00489BF0. Dash = native T + direction (path not traced) | S5 |
 | 14 | Per-frame game update (a good place for the mod hook)             | ☑ | tick `0x4EBFD0`, hooked call at `0x4EBFD9` |  |
 
 ## Method
@@ -94,3 +94,28 @@ Status: ☐ not found · ◐ partial · ☑ confirmed
     0xE0FF60FF,0x00FF80FF)` and `(obj,0x100,0x280,-1,0xE06060FF,0x000080FF)`. Fade colour
     `or eax,0x9960FF` at `0x45A9B7`. Colours are ARGB immediates → patched to green.
   - Object pools (`0x454FB0`): `*0x669C60` 12 objs (players first), `*0x669C64` 48, `*0x669E3C` 224.
+
+## Guard decision (2026-11-28)
+
+- `FUN_0047FFF0` (ESI = player) runs every frame from the player update
+  `0x45EBD0` (arg 1) and from `FUN_00441AA0` (guard entry in neutral/walk
+  states). `back = (FUN_0047F7E0() | GP_PAD.held) & 0x8000`; if back and the state
+  is guardable (`+0x30 & 0x100` or `+4 & 0x200`), it sets `+0x22` bits:
+  1 = stand guard, 2 = crouch guard (down held), 4 = air guard; 8 = FD (with `+0x22 & 0x40`).
+- `FUN_0047F7E0` (EAX = player): facing-relative pad from RAW_PAD, using `+2`
+  facing (or the `+3` lagging copy when `DAT_00661F0C`).
+- The mod redirects the call at `0x480009` to `_guard_dir_thunk`, which ORs in
+  "back" while Guard is held, or clears it when walking back with an active
+  enemy attack behind.
+- `FUN_0044BC80` (EDI = player) is the proximity-guard scan. It iterates objects with
+  `FUN_0044A250` (main pool via the order table, then the 48 pool-B objects, alive = `+4 & 1`)
+  and filters on team `+0x12F`, attack active `+0xE0 & 0x2000`, overlapping lane mask
+  `+0x10C`, and distance `my x - their x` (`+0xAC`), negated when facing right.
+- The Dustloop FAQ confirms there are no cross-ups in Isuka: back blocks from every side.
+- Hit resolution is `FUN_00458930(defender)`, which is cdecl. It runs per character and does
+  nothing unless a hit is pending (`+0x56`). The hitter is `+0x60`, falling back to the main pool at
+  `+0x12E` (see `FUN_00446530`). It reads the guard bits at `+0x22` (`& 3` = stand/crouch guard path).
+  The mod jumps from its entry, which has 5 clean bytes `83 EC 08 53 55`, to `_hit_entry_thunk`.
+  When the defender is walking back with Guard and the hitter's x (`+0xAC`) is behind it, the
+  thunk clears `+0x22 & 7`. The meanings of `+0x56`, `+0x60` and `+0x12E` are inferred.
+  Each check logs a `hit P..` line for verification.

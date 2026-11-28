@@ -11,9 +11,12 @@ to the real system DLL and then patches and hooks game code in memory. No game
 files are modified on disk.
 
 > Status: **in development.** Working (tested): TURN → Guard, Guard + attack =
-> lane moves, S1/S1b turning after holding back, S2 (native). Built, untested:
-> Guard + 2 buttons = FD, guard indicator (purple barrier), FD barrier in green.
-> Not yet done: S4 Guard standing still blocks both sides, S5 Boost dashes.
+> lane moves, S1/S1b turning after holding back, S2 (native), guard indicator
+> (purple), FD barrier (green), button mapping + mapper. Built, untested:
+> Guard blocks standing/crouching (guard-decision hook), Guard + forward = no
+> walk, S4 (tested OK). Built, untested: S5 Boost dashes (Guard + direction
+> = native T + direction; no auto-turn in Boost). Boost Jump = 6th KEY CONFIG
+> button, mappable as `JUMP`.
 > Tunables in `src/controls.h`. Reverse-engineering notes in
 > [`docs/re-notes.md`](docs/re-notes.md).
 
@@ -41,6 +44,8 @@ Terms: **front** / **forward** = the direction the character faces,
 - The physical TURN button becomes **Guard**.
 - **Guard + back**: walk backward while **keeping your current orientation**
   (S1's turn doesn't happen).
+- **Guard + forward** does nothing (no walk; still guarding). Forward still
+  goes through with an attack button, for 6T+H (guard cancel line change).
 - **Guard + one attack button = lane moves**, same as the original TURN + attack:
   Guard+P lane switch, Guard+H lane switch + attack, Guard+S lane attack.
 - **Guard + two attack buttons = Faultless Defense** (3-button input, closest
@@ -103,6 +108,11 @@ engine works.
 - *2026-11-28* — Answered Q8 → FD = Guard + two attack buttons (S3); indicator
   colours: guard purple, FD green (S6).
 - *2026-11-28* — Answered Q6 → lane switch stays TURN (now Guard) + attack (folded into S3).
+- *2026-11-28* — S5: in Boost the S1b turn isn't injected; Guard + direction sends T +
+  direction (native dash). The 6th button is Boost's Jump (`JUMP` in the mapper/ini).
+- *2026-11-28* — Turn delay (S1b) 10 → 5 frames. Guard + forward does nothing (S3).
+  Note: Isuka has no cross-ups natively (holding back blocks from every side,
+  per the Dustloop FAQ), so S4's "hit from behind" is a check the mod adds.
 
 ---
 
@@ -130,6 +140,7 @@ tools/ghidra/
   DumpDecomp.java    headless script: decompiles all functions to ghidra/out/
 docs/
   re-notes.md        reverse-engineering notes: findings, addresses, method
+  dustloop-faq-summary.md   summary of the Dustloop GGI FAQ (https://www.dustloop.com/w/GGI/FAQ)
 ghidra/              (gitignored) local Ghidra project
 game -> ~/.local/share/Steam/steamapps/common/GUILTY GEAR ISUKA   (gitignored symlink)
 build/               (gitignored) build output

@@ -9,8 +9,8 @@
 ; Button numbers are 1-based, as Windows shows them. To find a button's number:
 ; press it in game, then look for "joystick N button M pressed" in isuka_mod.log.
 ;
-; Actions: P K S H T (T = TURN = Guard with the mod), START, SELECT, B6 (6th
-; KEY CONFIG slot). Combine with '+' for a one-button macro, e.g. P+K = 7.
+; Actions: P K S H T (T = TURN = Guard with the mod), START, SELECT, JUMP (= B6, the 6th
+; KEY CONFIG slot: Jump in GG Boost mode). Combine with '+' for a one-button macro, e.g. P+K = 7.
 ; Several buttons for one action: P = 1, 9
 
 [player1]
@@ -20,6 +20,7 @@ joystick = 1
 ;S = 3
 ;H = 4
 ;T = 11
+;JUMP = 12
 ;START = 10
 ;SELECT = 9
 ;P+K = 5

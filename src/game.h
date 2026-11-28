@@ -14,6 +14,12 @@
 #define GGDX_FN_FRAME_TICK     0x004EBFD0u /* [C] per-frame: pad poll, then game logic */
 #define GGDX_CALL_PAD_UPDATE   0x004EBFD9u /* [C] `call 0x4839C0` inside the frame tick */
 #define GGDX_FN_PAD_UPDATE     0x004839C0u /* [C] polls DInput, fills RAW_PAD[] edges */
+#define GGDX_FN_GUARD_DECIDE   0x0047FFF0u /* [C] ESI=player: back held + guardable -> +0x22 bits 1 stand/2 crouch/4 air (8 FD) */
+#define GGDX_CALL_GUARD_DIR    0x00480009u /* [C] call FUN_0047F7E0 inside it: "back held" source */
+#define GGDX_FN_GUARD_DIR      0x0047F7E0u /* [C] EAX=player: facing-relative pad bits (uses +2/+3 facing) */
+#define GGDX_SCENE             0x0060BFB4u /* [C] int, scene switch in FUN_00487490: 0 = VS battle */
+#define SCENE_BOOST            0x25        /* [C] GG Boost gameplay (FUN_004A1190) */
+#define GGDX_FN_HIT_RESOLVE    0x00458930u /* [C] cdecl(defender): pending hit -> guard/hit, reads +0x22 guard bits */
 #define GGDX_FN_BUILD_GP_PAD   0x0047F5E0u /* [C] EAX/ESI=player: RAW_PAD -> GP_PAD, L/R swapped by facing */
 
 /* ---- DirectInput (game-owned) ---- */
@@ -98,6 +104,18 @@ typedef struct {
 #define OBJ_FLAG_KILL         0x80000000u /* [C] obj+4: destroy at end of frame */
 #define PL_OFF_PAD_INDEX      0x1F /* [C] u8 controller index -> RAW_PAD[] */
 #define PL_OFF_EXT            0x24 /* [C] ptr to extended data (key config, ...) */
+/* From the proximity-guard scan FUN_0044BC80 (players and pool-B objects alike). */
+#define OBJ_FLAG_ALIVE        0x00000001u /* [C] obj+4: slot in use (iterator 0x44A250) */
+#define OBJ_FLAG_SKIP         0x00010000u /* [C] obj+4: skipped by the iterator (main pool) */
+#define OBJ_OFF_X             0xAC  /* [C] int, x position (my x - their x, flipped by facing) */
+#define OBJ_OFF_ATK           0xE0  /* [C] u32 attack flags; 0x2000 = attack active */
+#define OBJ_ATK_ACTIVE        0x2000u
+#define OBJ_OFF_LANE          0x10C /* [C] u8 lane mask; overlapping = same lane */
+#define OBJ_OFF_TEAM          0x12F /* [C] u8 side; same = friendly */
+#define PL_OFF_HIT_PENDING    0x56  /* [I] u8, nonzero: hit to resolve this frame (FUN_00458930) */
+#define PL_OFF_HITTER         0x60  /* [I] object that hit (FUN_00458930 local_4), may be NULL */
+#define PL_OFF_ATTACKER_IDX   0x12E /* [I] u8, last attacker's main-pool index (FUN_00446530) */
+#define PL_F22_GUARD_ANY      0x07  /* [C] +0x22: 1 stand / 2 crouch / 4 air guard */
 #define PL_OFF_SLOT           0x140 /* [C] int, index into GP_PAD[] */
 
 /* Extended data (*(player+0x24)): in-game KEY CONFIG, a pad mask per game button. */
@@ -107,7 +125,7 @@ typedef struct {
 #define EXT_OFF_BTN3   0x48 /* [I] H   (default 0x20) */
 #define EXT_OFF_BTN4   0x4C /* [C] TURN (default 0x08) */
 #define EXT_OFF_TURN   EXT_OFF_BTN4
-#define EXT_OFF_BTN5   0x50 /* [?] 6th button, unassigned in default player config */
+#define EXT_OFF_BTN5   0x50 /* [C] 6th button (default 0x04): Jump in Boost (FUN_00481090 -> FUN_00489AF0) */
 #define EXT_OFF_TENSION 0x00 /* [C] u16, 10000 = full; FD drains 25/frame */
 #define EXT_OFF_IS_CPU 0x9D /* [I] u8, nonzero takes the CPU/replay input path */
 

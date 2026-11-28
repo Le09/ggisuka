@@ -46,17 +46,12 @@ static void install_frame_hook(void)
 /* S1/S1b/S2/S3 (input level) live in controls.c, driven by the frame hook.
  * Still to do: Guard standing still blocks both sides (S4), guard indicator (S6). */
 
-static void install_boost_dash(void)         /* S5, roadmap P5 */
-{
-    log_msg("S5 boost dash: not implemented yet");
-}
-
 void mod_init(void)
 {
     remap_load();
     install_frame_hook();
+    controls_install();
     log_msg("controls: TURN->Guard, lane switch = Guard+attack, turn after %d frames of back",
             TURN_DELAY_FRAMES);
-    install_boost_dash();
     indicator_install();
 }

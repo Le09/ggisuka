@@ -45,3 +45,31 @@ _guard_draw:
     add     esp, 0x30
     pop     esi
     ret
+
+/* Guard decision (0x47FFF0) reads "back held" from FUN_0047F7E0 (EAX = player,
+ * returns facing-relative pad bits). The call at 0x480009 is redirected here:
+ * run the original, then let the mod add "back" while Guard is held. */
+    .globl _guard_dir_thunk
+_guard_dir_thunk:
+    mov     ecx, 0x0047F7E0
+    call    ecx
+    push    esi                  /* player (ESI in the caller) */
+    push    eax
+    call    _guard_back_bits
+    add     esp, 8
+    ret
+
+/* Entry of FUN_00458930 (cdecl, [esp+4] = defender): pending-hit resolution,
+ * which reads the guard bits (+0x22). Patched with a 5-byte jmp here; we run
+ * the mod's side check, then the 5 replaced bytes, then continue. */
+    .globl _hit_entry_thunk
+_hit_entry_thunk:
+    pushad
+    push    dword ptr [esp+36]   /* defender (8 regs + return address) */
+    call    _hit_guard_side
+    add     esp, 4
+    popad
+    sub     esp, 8               /* replaced: 83 EC 08 */
+    push    ebx                  /*           53 */
+    push    ebp                  /*           55 */
+    jmp     dword ptr [_g_hit_cont]

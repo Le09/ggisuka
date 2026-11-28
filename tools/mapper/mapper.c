@@ -19,9 +19,10 @@
 #define MAX_PLAYERS 4
 #define NBUTTONS 32
 
-static const char *const g_actions[] = {"P", "K", "S", "H", "T", "START", "SELECT"};
+static const char *const g_actions[] = {"P", "K", "S", "H", "T", "JUMP", "START", "SELECT"};
 static const char *const g_hints[] = {
     "Punch", "Kick", "Slash", "Heavy Slash", "Turn = Guard (lane moves: T + attack)",
+    "Jump in GG Boost mode (6th KEY CONFIG button)",
     "Start (pause)", "Select",
 };
 #define NACTIONS (int)(sizeof g_actions / sizeof g_actions[0])
