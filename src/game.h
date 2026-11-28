@@ -1,0 +1,83 @@
+#pragma once
+/* Known facts about ggdx.exe (SHA-256 1ef0cd31...51ac6).
+ * No ASLR: everything is at a fixed VA. Keep in sync with docs/re-notes.md.
+ * Status tags: [C] confirmed in code, [I] inferred, [?] guess to verify. */
+#include <stdint.h>
+
+#define GGDX_IMAGE_BASE      0x00400000u
+#define GGDX_TIMEDATESTAMP   0x4406B5DBu
+#define GGDX_SIZEOFIMAGE     0x0026C000u
+
+#define GGDX_IAT_DINPUT8CREATE 0x00513008u
+
+/* ---- Frame loop ---- */
+#define GGDX_FN_FRAME_TICK     0x004EBFD0u /* [C] per-frame: pad poll, then game logic */
+#define GGDX_CALL_PAD_UPDATE   0x004EBFD9u /* [C] `call 0x4839C0` inside the frame tick */
+#define GGDX_FN_PAD_UPDATE     0x004839C0u /* [C] polls DInput, fills RAW_PAD[] edges */
+#define GGDX_FN_BUILD_GP_PAD   0x0047F5E0u /* [C] EAX/ESI=player: RAW_PAD -> GP_PAD, L/R swapped by facing */
+
+/* ---- Raw pad (PS2-style, absolute directions), per controller ---- */
+typedef struct {
+    uint32_t held;       /* +0x00 */
+    uint32_t prev_held;  /* +0x04 */
+    uint32_t prev_press; /* +0x08 */
+    uint32_t pressed;    /* +0x0C  rising edge */
+    uint32_t released;   /* +0x10  falling edge */
+} pad_state_t;           /* [C] stride 0x14 */
+#define RAW_PAD ((volatile pad_state_t *)0x00661B60u) /* [C] [4], indexed by player+0x1F */
+
+/* Gameplay pad: same bits, but RIGHT/LEFT replaced by FORWARD/BACK. */
+#define GP_PAD  ((volatile pad_state_t *)0x00661DA0u) /* [C] [4], indexed by player+0x140 */
+
+/* Pad bits (16-bit). Directions absolute in RAW_PAD, facing-relative in GP_PAD. */
+#define PAD_SELECT 0x0100u /* [I] */
+#define PAD_START  0x0800u /* [I] menus advance on it */
+#define PAD_UP     0x1000u /* [C] */
+#define PAD_RIGHT  0x2000u /* [C] GP_PAD: FORWARD */
+#define PAD_DOWN   0x4000u /* [C] */
+#define PAD_LEFT   0x8000u /* [C] GP_PAD: BACK */
+#define PAD_FWD    PAD_RIGHT
+#define PAD_BACK   PAD_LEFT
+
+/* ---- Player objects ---- */
+#define GGDX_PLAYER_BASE_PTR  0x00669C60u /* [C] *(u32*) -> player[0] */
+#define GGDX_PLAYER_STRIDE    0x144u      /* [C] */
+#define GGDX_PLAYER_ACTIVE    0x00664608u /* [I] u8[4], nonzero if player slot in use */
+
+#define PL_OFF_CHAR_ID        0x00 /* [I] u16, indexes per-character tables */
+#define PL_OFF_FACING         0x02 /* [C] u8: 1 = facing right, 0 = facing left (L/R swapped in GP_PAD) */
+#define PL_OFF_FACING_ALT     0x03 /* [C] u8: follows +2 one frame later; used when 0x661F0C != 0 */
+#define PL_OFF_FLAGS          0x04 /* [I] u32 */
+#define PL_OFF_ACTION         0x10 /* [C] u16 current action id, see ACT_* */
+
+/* Action ids (probe log 2026-11-28, Training mode). */
+#define ACT_NEUTRAL      0x00 /* [C] */
+#define ACT_WALK_FWD     0x05 /* [C] */
+#define ACT_WALK_BACK    0x06 /* [C] guards natively */
+#define ACT_DASH_FWD     0x0E /* [C] then 0x0F */
+#define ACT_BACKDASH     0x10 /* [C] facing unchanged, flags |= 0x220010 */
+#define ACT_TURN         0x11 /* [C] facing flips on frame 1 */
+#define ACT_5P           0x18 /* [C] */
+#define ACT_5K           0x19 /* [C] */
+#define ACT_5S           0x1A /* [C] */
+#define ACT_5H           0x1C /* [C] */
+#define ACT_HITSTUN_A    0x27 /* [I] dummy hit by 5H */
+#define ACT_HITSTUN_B    0x29 /* [I] dummy hit by act 0x7B */
+#define ACT_LANE_P       0xB3 /* [C] TURN+P together */
+#define ACT_LANE_S       0xB6 /* [C] TURN+S together */
+#define ACT_TURN_P_HIT   0x7B /* [?] TURN+P, hit the dummy; lane-switch attack? */
+#define PL_FLAG_IDLE     0x00040000u /* [I] set only in neutral */
+#define PL_OFF_PAD_INDEX      0x1F /* [C] u8 controller index -> RAW_PAD[] */
+#define PL_OFF_EXT            0x24 /* [C] ptr to extended data (key config, ...) */
+#define PL_OFF_SLOT           0x140 /* [C] int, index into GP_PAD[] */
+
+/* Extended data (*(player+0x24)): in-game KEY CONFIG, a pad mask per game button. */
+#define EXT_OFF_BTN0   0x3C /* [I] P   (default 0x80) */
+#define EXT_OFF_BTN1   0x40 /* [I] K   (default 0x40) */
+#define EXT_OFF_BTN2   0x44 /* [I] S   (default 0x10) */
+#define EXT_OFF_BTN3   0x48 /* [I] H   (default 0x20) */
+#define EXT_OFF_BTN4   0x4C /* [C] TURN (default 0x08) */
+#define EXT_OFF_TURN   EXT_OFF_BTN4
+#define EXT_OFF_BTN5   0x50 /* [?] 6th button, unassigned in default player config */
+#define EXT_OFF_IS_CPU 0x9D /* [I] u8, nonzero takes the CPU/replay input path */
+

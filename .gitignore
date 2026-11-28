@@ -1,0 +1,7 @@
+build/
+ghidra/
+*.o
+*.log
+game
+save
+*.dat
