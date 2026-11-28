@@ -17,7 +17,10 @@ STEAM_DIR  ?= $(HOME)/.local/share/Steam
 PROTON     ?= $(STEAM_DIR)/steamapps/common/Proton 9.0 (Beta)
 COMPAT_DIR ?= $(STEAM_DIR)/steamapps/compatdata/267900
 
-.PHONY: all clean install uninstall map
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+DIST    := build/isuka-mod-$(VERSION).zip
+
+.PHONY: all clean install uninstall map dist
 
 all: $(DLL) $(MAPPER)
 
@@ -48,6 +51,13 @@ install: $(DLL) $(MAPPER)
 map: install
 	cd "$(GAME_DIR)" && WINEDLLOVERRIDES="dinput8=b" STEAM_COMPAT_DATA_PATH="$(COMPAT_DIR)" \
 	  STEAM_COMPAT_CLIENT_INSTALL_PATH="$(STEAM_DIR)" "$(PROTON)/proton" run isuka_mapper.exe
+
+# Tester package: the DLL, the mapper, the example ini and INSTALL.md.
+dist: $(DLL) $(MAPPER)
+	rm -rf build/dist && mkdir -p build/dist
+	cp $(DLL) $(MAPPER) isuka_mod.ini.example INSTALL.md build/dist/
+	rm -f $(DIST) && cd build/dist && zip -q ../$(notdir $(DIST)) *
+	@echo "Package: $(DIST)"
 
 uninstall:
 	rm -f "$(GAME_DIR)/dinput8.dll" "$(GAME_DIR)/isuka_mapper.exe"

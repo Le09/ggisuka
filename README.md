@@ -15,7 +15,7 @@ files are modified on disk.
 > (purple), FD barrier (green), button mapping + mapper. Built, untested:
 > Guard blocks standing/crouching (guard-decision hook), Guard + forward = no
 > walk, S4 (tested OK). Built, untested: S5 Boost dashes (Guard + direction
-> = native T + direction; no auto-turn in Boost). Boost Jump = 6th KEY CONFIG
+> = native T + direction; S1 turn sent as T alone). Boost Jump = 6th KEY CONFIG
 > button, mappable as `JUMP`.
 > Tunables in `src/controls.h`. Reverse-engineering notes in
 > [`docs/re-notes.md`](docs/re-notes.md).
@@ -108,7 +108,7 @@ engine works.
 - *2026-11-28* — Answered Q8 → FD = Guard + two attack buttons (S3); indicator
   colours: guard purple, FD green (S6).
 - *2026-11-28* — Answered Q6 → lane switch stays TURN (now Guard) + attack (folded into S3).
-- *2026-11-28* — S5: in Boost the S1b turn isn't injected; Guard + direction sends T +
+- *2026-11-28* — S5: in Boost the S1b turn is sent as T alone (T + direction is the dash); Guard + direction sends T +
   direction (native dash). The 6th button is Boost's Jump (`JUMP` in the mapper/ini).
 - *2026-11-28* — Turn delay (S1b) 10 → 5 frames. Guard + forward does nothing (S3).
   Note: Isuka has no cross-ups natively (holding back blocks from every side,
@@ -156,6 +156,10 @@ make                             # -> build/dinput8.dll
 ```
 
 ## Installing / running (Linux, Steam + Proton)
+
+Players and testers: see [`INSTALL.md`](INSTALL.md) (prebuilt package from
+`make dist`, Windows and Linux). The rest of this section is for building from
+source.
 
 ```sh
 make install      # copies build/dinput8.dll next to ggdx.exe
@@ -209,7 +213,8 @@ startup and turns off all patches (input still works) if it doesn't match.
 | `ggdx.exe` | `1ef0cd31548c5e208d85ed7e99da5d264f87e8cea9dce1778259d1a132151ac6` | `0x4406B5DB`     | `0x26C000`  |
 
 ## Caveats
-- Offline / local play only. Modded and unmodded games will desync online.
+- The game has no netplay. Over Remote Play Together or Parsec only the host
+  needs the mod, and it applies to every player (see `INSTALL.md`).
 - It works on your own installed copy and doesn't redistribute any game data.
 
 ## Roadmap

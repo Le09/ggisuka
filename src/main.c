@@ -1,6 +1,7 @@
 /* Proxy dinput8.dll for Guilty Gear Isuka (ggdx.exe).
  * Forwards DirectInput8Create to the real system DLL and installs the mod. */
 #include <windows.h>
+#include <string.h>
 
 #include "game.h"
 #include "log.h"
@@ -42,6 +43,18 @@ HRESULT WINAPI DirectInput8Create(HINSTANCE inst, DWORD ver, REFIID riid,
 }
 
 /* Checks that the host is the ggdx.exe build our addresses are for. */
+/* The DLL also gets loaded by other programs in the game folder (e.g.
+ * isuka_mapper.exe on Windows): stay a silent passthrough there. */
+static int host_is_ggdx(void)
+{
+    char path[MAX_PATH];
+    DWORD n = GetModuleFileNameA(NULL, path, sizeof path);
+    if (!n || n >= sizeof path)
+        return 0;
+    const char *name = strrchr(path, '\\');
+    return !lstrcmpiA(name ? name + 1 : path, "ggdx.exe");
+}
+
 static int exe_is_supported(void)
 {
     const unsigned char *base = (const unsigned char *)GetModuleHandleA(NULL);
@@ -55,12 +68,17 @@ static int exe_is_supported(void)
            nt->OptionalHeader.SizeOfImage == GGDX_SIZEOFIMAGE;
 }
 
+static int g_active;
+
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     switch (reason) {
     case DLL_PROCESS_ATTACH:
         DisableThreadLibraryCalls(inst);
+        if (!host_is_ggdx())
+            break;
+        g_active = 1;
         log_open();
         log_msg("isuka mod loaded");
         if (exe_is_supported())
@@ -69,6 +87,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
             log_msg("unsupported ggdx.exe build: patches disabled, input passthrough only");
         break;
     case DLL_PROCESS_DETACH:
+        if (!g_active)
+            break;
         log_msg("isuka mod unloading");
         log_close();
         break;

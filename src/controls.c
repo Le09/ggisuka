@@ -124,12 +124,14 @@ static void update_player(int i, uint8_t *pl)
     /* S1/S1b: holding back without Guard keeps the native walk-back (which
      * guards) for TURN_DELAY_FRAMES, then turns. Releasing inside the window
      * leaves the double-tap to the game, so backdash (S2) is untouched. */
-    /* In Boost the injected TURN would hit the dash button (it's a TURN
-     * press with back held), so the native movement is left alone there. */
-    if (!boost && !guard && dirs == back && turnable(act)) {
+    /* In Boost, T + direction is the dash: the injected TURN goes out with
+     * no left/right on that frame, so it is a plain turn. */
+    if (!guard && dirs == back && turnable(act)) {
         if (++c->back_frames == TURN_DELAY_FRAMES) {
             out |= turn_mask;
-            log_msg("ctl P%d turn (act %02x)", i, act);
+            if (boost)
+                out &= ~(PAD_LEFT | PAD_RIGHT);
+            log_msg("ctl P%d turn (act %02x%s)", i, act, boost ? ", boost" : "");
         }
     } else {
         c->back_frames = 0;
