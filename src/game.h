@@ -16,6 +16,10 @@
 #define GGDX_FN_PAD_UPDATE     0x004839C0u /* [C] polls DInput, fills RAW_PAD[] edges */
 #define GGDX_FN_BUILD_GP_PAD   0x0047F5E0u /* [C] EAX/ESI=player: RAW_PAD -> GP_PAD, L/R swapped by facing */
 
+/* ---- DirectInput (game-owned) ---- */
+#define GGDX_JOYSTICKS         0x0060E460u /* [C] IDirectInputDevice8*[4], DIJOYSTATE (0x50) */
+#define GGDX_KEYBOARD          0x0060C108u /* [C] IDirectInputDevice8* */
+
 /* ---- Raw pad (PS2-style, absolute directions), per controller ---- */
 typedef struct {
     uint32_t held;       /* +0x00 */
@@ -36,6 +40,7 @@ typedef struct {
 #define PAD_RIGHT  0x2000u /* [C] GP_PAD: FORWARD */
 #define PAD_DOWN   0x4000u /* [C] */
 #define PAD_LEFT   0x8000u /* [C] GP_PAD: BACK */
+#define PAD_DIRS   (PAD_UP | PAD_RIGHT | PAD_DOWN | PAD_LEFT)
 #define PAD_FWD    PAD_RIGHT
 #define PAD_BACK   PAD_LEFT
 

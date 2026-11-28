@@ -8,6 +8,7 @@
 #include "probe.h"
 #include "controls.h"
 #include "indicator.h"
+#include "remap.h"
 
 /* Spec features from README.md. Each one is installed only once the
  * addresses it depends on are known (non-zero in game.h). */
@@ -21,6 +22,7 @@ static void_fn g_orig_pad_update;
 static void frame_hook(void)
 {
     g_orig_pad_update();
+    remap_frame();
     controls_frame();
     indicator_frame();
     probe_frame();
@@ -51,6 +53,7 @@ static void install_boost_dash(void)         /* S5, roadmap P5 */
 
 void mod_init(void)
 {
+    remap_load();
     install_frame_hook();
     log_msg("controls: TURN->Guard, lane switch = Guard+attack, turn after %d frames of back",
             TURN_DELAY_FRAMES);

@@ -10,10 +10,19 @@ SRCS := $(wildcard src/*.c)
 ASMS := $(wildcard src/*.S)
 OBJS := $(SRCS:src/%.c=build/%.o) $(ASMS:src/%.S=build/%.o)
 DLL  := build/dinput8.dll
+MAPPER := build/isuka_mapper.exe
 
-.PHONY: all clean install uninstall
+# Proton used to run the mapper in the game's prefix (make map).
+STEAM_DIR  ?= $(HOME)/.local/share/Steam
+PROTON     ?= $(STEAM_DIR)/steamapps/common/Proton 9.0 (Beta)
+COMPAT_DIR ?= $(STEAM_DIR)/steamapps/compatdata/267900
 
-all: $(DLL)
+.PHONY: all clean install uninstall map
+
+all: $(DLL) $(MAPPER)
+
+$(MAPPER): tools/mapper/mapper.c | build
+	$(CC) $(CFLAGS) -mwindows -s -o $@ $< -ldinput8 -ldxguid -luser32 -lgdi32
 
 build:
 	mkdir -p build
@@ -27,13 +36,21 @@ build/%.o: src/%.S | build
 $(DLL): $(OBJS) src/dinput8.def
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) src/dinput8.def $(LDLIBS)
 
-install: $(DLL)
+install: $(DLL) $(MAPPER)
 	@test -f "$(GAME_DIR)/ggdx.exe" || { echo "ggdx.exe not found in GAME_DIR=$(GAME_DIR)"; exit 1; }
 	cp "$(DLL)" "$(GAME_DIR)/dinput8.dll"
+	cp "$(MAPPER)" "$(GAME_DIR)/isuka_mapper.exe"
+	@test -f "$(GAME_DIR)/isuka_mod.ini" || cp isuka_mod.ini.example "$(GAME_DIR)/isuka_mod.ini"
 	@echo 'Installed. Steam launch options: WINEDLLOVERRIDES="dinput8=n,b" %command%'
 
+# Run the mapper with Proton, in the game's prefix (same DirectInput as the game).
+# dinput8=b: use Wine's own dinput8, not the mod's proxy sitting in that folder.
+map: install
+	cd "$(GAME_DIR)" && WINEDLLOVERRIDES="dinput8=b" STEAM_COMPAT_DATA_PATH="$(COMPAT_DIR)" \
+	  STEAM_COMPAT_CLIENT_INSTALL_PATH="$(STEAM_DIR)" "$(PROTON)/proton" run isuka_mapper.exe
+
 uninstall:
-	rm -f "$(GAME_DIR)/dinput8.dll"
+	rm -f "$(GAME_DIR)/dinput8.dll" "$(GAME_DIR)/isuka_mapper.exe"
 
 clean:
 	rm -rf build

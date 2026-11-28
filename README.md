@@ -110,6 +110,7 @@ engine works.
 
 ```
 README.md            this file: spec, build, install
+isuka_mod.ini.example  button mapping template
 Makefile             cross-compiles build/dinput8.dll, installs it into the game dir
 src/
   dinput8.def        exports: DirectInput8Create (the only one ggdx.exe imports)
@@ -121,7 +122,10 @@ src/
   controls.c / .h    S1/S1b/S3 input rewriting, run every frame
   indicator.c / .h   S6 guard barrier (purple) + FD barrier recolour (green)
   thunks.S           asm glue: effect spawn call, guard barrier draw callback
+  remap.c / .h       isuka_mod.ini button mapping (physical button -> P K S H T ...)
   probe.c / .h       diagnostic logger (state changes per player, F9 = MARK)
+tools/mapper/
+  mapper.c           isuka_mapper.exe: interactive button mapping -> isuka_mod.ini
 tools/ghidra/
   DumpDecomp.java    headless script: decompiles all functions to ghidra/out/
 docs/
@@ -157,6 +161,26 @@ the game's Steam **Properties → Launch Options**:
 ```
 WINEDLLOVERRIDES="dinput8=n,b" %command%
 ```
+
+### Button mapping (`isuka_mod.ini`)
+
+The game's own mapping is two-stage and limited: `config.exe` maps physical
+buttons to a virtual PS2 pad, then the in-game KEY CONFIG maps P/K/S/H/T onto
+PS2 buttons. Start/Select (and L3/R3) can't be assigned to game actions.
+
+With `isuka_mod.ini` next to `ggdx.exe`, the mod reads the joystick itself and
+maps physical buttons **directly to P K S H T, START, SELECT** (and one-button
+macros such as `P+K`), replacing both stages. See `isuka_mod.ini.example`;
+`make install` copies it if no ini exists. Pressed buttons are logged as
+`joystick N button M pressed`, to find their numbers.
+
+Easiest: **`make map`** runs `isuka_mapper.exe` (installed next to the game)
+with Proton in the game's prefix, so its numbers match what the game sees. It
+asks for each action in turn (press the button you want; Esc skips,
+Backspace goes back, Enter saves and quits) and writes the `[playerN]`
+sections. Run it again any time to remap. Without `make`, add
+`isuka_mapper.exe` to Steam as a non-Steam game, forced to the same Proton
+version as Isuka (9.0 Beta).
 
 In game: **F8** toggles the new controls on/off (original controls when off),
 **F9** writes a MARK line to the log (and dumps live effect objects).
