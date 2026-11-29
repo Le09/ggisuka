@@ -184,61 +184,72 @@ typedef struct {
 } vtx_t;
 #define VTX_FVF (D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1)
 
-/* The render states we change, saved and put back afterwards. */
-static const D3DRENDERSTATETYPE k_rs[] = {
-    D3DRS_ZENABLE, D3DRS_ZWRITEENABLE, D3DRS_ALPHABLENDENABLE, D3DRS_SRCBLEND,
-    D3DRS_DESTBLEND, D3DRS_ALPHATESTENABLE, D3DRS_CULLMODE, D3DRS_FOGENABLE,
-};
-static const D3DTEXTURESTAGESTATETYPE k_ts[] = {
-    D3DTSS_COLOROP, D3DTSS_COLORARG1, D3DTSS_COLORARG2, D3DTSS_ALPHAOP,
-    D3DTSS_ALPHAARG1, D3DTSS_ALPHAARG2, D3DTSS_MINFILTER, D3DTSS_MAGFILTER,
-    D3DTSS_ADDRESSU, D3DTSS_ADDRESSV,
-};
-#define N(a) (sizeof(a) / sizeof((a)[0]))
-static DWORD g_rs[N(k_rs)], g_ts[N(k_ts)], g_vs;
-static IDirect3DBaseTexture8 *g_old_tex;
+/* Our drawing must not depend on what the game's last sprite left set (the
+ * blinking "PRESS START BUTTON" left settings that garbled the logo), nor
+ * leave anything changed: save the whole device state in a state block, set
+ * everything that affects a textured quad, draw, restore the block. */
+static DWORD g_block;
 
-static void states_push(IDirect3DDevice8 *dev)
+static int states_push(IDirect3DDevice8 *dev)
 {
-    for (unsigned i = 0; i < N(k_rs); i++)
-        IDirect3DDevice8_GetRenderState(dev, k_rs[i], &g_rs[i]);
-    for (unsigned i = 0; i < N(k_ts); i++)
-        IDirect3DDevice8_GetTextureStageState(dev, 0, k_ts[i], &g_ts[i]);
-    IDirect3DDevice8_GetVertexShader(dev, &g_vs);
-    g_old_tex = NULL;
-    IDirect3DDevice8_GetTexture(dev, 0, &g_old_tex);
-
-    IDirect3DDevice8_SetRenderState(dev, D3DRS_ZENABLE, FALSE);
-    IDirect3DDevice8_SetRenderState(dev, D3DRS_ZWRITEENABLE, FALSE);
-    IDirect3DDevice8_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, TRUE);
-    IDirect3DDevice8_SetRenderState(dev, D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-    IDirect3DDevice8_SetRenderState(dev, D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-    IDirect3DDevice8_SetRenderState(dev, D3DRS_ALPHATESTENABLE, FALSE);
-    IDirect3DDevice8_SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_NONE);
-    IDirect3DDevice8_SetRenderState(dev, D3DRS_FOGENABLE, FALSE);
-    IDirect3DDevice8_SetTextureStageState(dev, 0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-    IDirect3DDevice8_SetTextureStageState(dev, 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-    IDirect3DDevice8_SetTextureStageState(dev, 0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-    IDirect3DDevice8_SetTextureStageState(dev, 0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-    IDirect3DDevice8_SetTextureStageState(dev, 0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-    IDirect3DDevice8_SetTextureStageState(dev, 0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-    IDirect3DDevice8_SetTextureStageState(dev, 0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-    IDirect3DDevice8_SetTextureStageState(dev, 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-    IDirect3DDevice8_SetTextureStageState(dev, 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-    IDirect3DDevice8_SetTextureStageState(dev, 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+    if (FAILED(IDirect3DDevice8_CreateStateBlock(dev, D3DSBT_ALL, &g_block))) {
+        static int s_logged;
+        if (!s_logged++)
+            log_msg("overlay: CreateStateBlock failed, not drawing");
+        return 0;
+    }
+    static const DWORD rs[][2] = {
+        {D3DRS_ZENABLE, FALSE},
+        {D3DRS_ZWRITEENABLE, FALSE},
+        {D3DRS_ALPHABLENDENABLE, TRUE},
+        {D3DRS_SRCBLEND, D3DBLEND_SRCALPHA},
+        {D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA},
+        {D3DRS_BLENDOP, D3DBLENDOP_ADD},
+        {D3DRS_ALPHATESTENABLE, FALSE},
+        {D3DRS_CULLMODE, D3DCULL_NONE},
+        {D3DRS_FOGENABLE, FALSE},
+        {D3DRS_STENCILENABLE, FALSE},
+        {D3DRS_COLORWRITEENABLE, 0xF},
+        {D3DRS_FILLMODE, D3DFILL_SOLID},
+        {D3DRS_SHADEMODE, D3DSHADE_GOURAUD},
+        {D3DRS_SPECULARENABLE, FALSE},
+        {D3DRS_LIGHTING, FALSE},
+        {D3DRS_DITHERENABLE, FALSE},
+        {D3DRS_WRAP0, 0},
+    };
+    for (unsigned i = 0; i < sizeof rs / sizeof rs[0]; i++)
+        IDirect3DDevice8_SetRenderState(dev, (D3DRENDERSTATETYPE)rs[i][0], rs[i][1]);
+    static const DWORD ts[][2] = {
+        {D3DTSS_COLOROP, D3DTOP_MODULATE},
+        {D3DTSS_COLORARG1, D3DTA_TEXTURE},
+        {D3DTSS_COLORARG2, D3DTA_DIFFUSE},
+        {D3DTSS_ALPHAOP, D3DTOP_MODULATE},
+        {D3DTSS_ALPHAARG1, D3DTA_TEXTURE},
+        {D3DTSS_ALPHAARG2, D3DTA_DIFFUSE},
+        {D3DTSS_TEXCOORDINDEX, 0},
+        {D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE},
+        {D3DTSS_MINFILTER, D3DTEXF_LINEAR},
+        {D3DTSS_MAGFILTER, D3DTEXF_LINEAR},
+        {D3DTSS_MIPFILTER, D3DTEXF_NONE},
+        {D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP},
+        {D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP},
+    };
+    for (unsigned i = 0; i < sizeof ts / sizeof ts[0]; i++)
+        IDirect3DDevice8_SetTextureStageState(dev, 0, (D3DTEXTURESTAGESTATETYPE)ts[i][0],
+                                              ts[i][1]);
+    IDirect3DDevice8_SetTextureStageState(dev, 1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+    IDirect3DDevice8_SetTextureStageState(dev, 1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+    IDirect3DDevice8_SetTexture(dev, 1, NULL);
+    IDirect3DDevice8_SetPixelShader(dev, 0);
     IDirect3DDevice8_SetVertexShader(dev, VTX_FVF);
+    return 1;
 }
 
 static void states_pop(IDirect3DDevice8 *dev)
 {
-    IDirect3DDevice8_SetTexture(dev, 0, g_old_tex);
-    if (g_old_tex)
-        IDirect3DBaseTexture8_Release(g_old_tex);
-    IDirect3DDevice8_SetVertexShader(dev, g_vs);
-    for (unsigned i = 0; i < N(k_rs); i++)
-        IDirect3DDevice8_SetRenderState(dev, k_rs[i], g_rs[i]);
-    for (unsigned i = 0; i < N(k_ts); i++)
-        IDirect3DDevice8_SetTextureStageState(dev, 0, k_ts[i], g_ts[i]);
+    IDirect3DDevice8_ApplyStateBlock(dev, g_block);
+    IDirect3DDevice8_DeleteStateBlock(dev, g_block);
+    g_block = 0;
 }
 
 /* Screen pixels. */
@@ -311,10 +322,8 @@ static int __cdecl render_hook(void)
         logo = 0;
     if (ver && !version_ready(dev))
         ver = 0;
-    if (!(logo || ver))
+    if (!(logo || ver) || !states_push(dev))
         return ret;
-
-    states_push(dev);
     if (logo) {
         float w = g_width * sx, h = g_width * ((float)g_logo.h / g_logo.w) * sy;
         draw_image(dev, &g_logo, vp.X + g_cx * sx - w / 2, vp.Y + g_cy * sy - h / 2, w, h,
@@ -342,14 +351,20 @@ void overlay_install(void)
         g_width = (int)GetPrivateProfileIntA("overlay", "width", g_width, path);
     }
 
-    const uint8_t *p = (const uint8_t *)GGDX_CALL_RENDER;
-    int32_t rel;
-    memcpy(&rel, p + 1, 4);
-    if (p[0] != 0xE8 || GGDX_CALL_RENDER + 5 + (uintptr_t)rel != GGDX_FN_RENDER) {
-        log_msg("overlay: unexpected render call at %08x, not installed", GGDX_CALL_RENDER);
-        return;
+    /* Both places that draw the sprite list and present: the frame tick, and
+     * WM_PAINT (without the second, frames drawn there miss the overlay and
+     * it blinks). */
+    static const uintptr_t sites[] = {GGDX_CALL_RENDER, GGDX_CALL_RENDER_PAINT};
+    for (unsigned i = 0; i < sizeof sites / sizeof sites[0]; i++) {
+        const uint8_t *p = (const uint8_t *)sites[i];
+        int32_t rel;
+        memcpy(&rel, p + 1, 4);
+        if (p[0] != 0xE8 || sites[i] + 5 + (uintptr_t)rel != GGDX_FN_RENDER ||
+            !patch_call(sites[i], (void *)render_hook, NULL)) {
+            log_msg("overlay: unexpected render call at %08x, not installed", sites[i]);
+            return;
+        }
     }
-    if (patch_call(GGDX_CALL_RENDER, (void *)render_hook, NULL))
-        log_msg("overlay: %s, logo %s, version label %s", VERSION_TEXT, g_show_logo ? "on" : "off",
-                g_show_version ? "on" : "off");
+    log_msg("overlay: %s, logo %s, version label %s", VERSION_TEXT, g_show_logo ? "on" : "off",
+            g_show_version ? "on" : "off");
 }

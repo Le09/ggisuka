@@ -28,6 +28,9 @@
 /* Drawing. Sprites are queued during the frame and drawn, sorted, by
  * FUN_004D10D0, called from the frame tick (even frames). */
 #define GGDX_CALL_RENDER       0x004EC01Cu /* [C] `call 0x4D10D0` in the frame tick */
+#define GGDX_CALL_RENDER_PAINT 0x004EC0E8u /* [C] `call 0x4D10D0` in the window procedure
+                                              (WM_PAINT): redraws and presents outside the
+                                              frame tick */
 #define GGDX_FN_RENDER         0x004D10D0u /* [C] BeginScene, sort + draw the queued sprites.
                                               The tick then jumps to 0x4E98B0: EndScene, Present. */
 #define GGDX_D3D_DEVICE        0x0060C0FCu /* [C] IDirect3DDevice8 * */
