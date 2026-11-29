@@ -7,7 +7,8 @@ For the **Steam version** of Guilty Gear Isuka.
 1. Open the game folder: in Steam, right-click Guilty Gear Isuka → **Manage →
    Browse local files**.
 2. Copy `dinput8.dll` and `isuka_mapper.exe` into it.
-3. Start the game.
+3. Start the game. The title screen shows a blue +R logo when the mod
+   is loaded.
 
 ## Linux / Steam Deck
 
@@ -17,7 +18,8 @@ For the **Steam version** of Guilty Gear Isuka.
    ```
    WINEDLLOVERRIDES="dinput8=n,b" %command%
    ```
-3. Start the game.
+3. Start the game. The title screen shows a blue +R logo when the mod
+   is loaded.
 
 ## Setting up your buttons
 
@@ -33,6 +35,7 @@ and close the mapper. The new buttons work right away.
 - **Guard + P / S / H**: lane moves.
 - **Guard + two attack buttons**: Faultless Defense.
 - **GG Boost mode**: Guard + direction = quick dash. Jump has its own button.
+- **F7** (in the menus) picks the stage GG Boost mode starts on, 1 to 5.
 - **F8** turns the new controls on and off, to compare.
 
 ## If something goes wrong

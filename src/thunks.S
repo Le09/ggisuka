@@ -73,3 +73,4 @@ _hit_entry_thunk:
     push    ebx                  /*           53 */
     push    ebp                  /*           55 */
     jmp     dword ptr [_g_hit_cont]
+

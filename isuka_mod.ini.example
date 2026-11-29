@@ -27,3 +27,17 @@ joystick = 1
 
 [player2]
 joystick = 2
+
+; GG Boost: stage a new run starts on (1-5). F7 in the menus changes it.
+[boost]
+start_stage = 1
+
+; Drawn over the game: the +R logo on the title screen, and "+R.<version>" in
+; the lower right corner. 0 hides either. x, y = logo centre, width = logo
+; width, in 640x480 units.
+[overlay]
+logo = 1
+version = 1
+;x = 470
+;y = 330
+;width = 240

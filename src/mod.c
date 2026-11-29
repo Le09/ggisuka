@@ -10,6 +10,8 @@
 #include "indicator.h"
 #include "remap.h"
 #include "crash.h"
+#include "overlay.h"
+#include "boost.h"
 
 /* Spec features from README.md. Each one is installed only once the
  * addresses it depends on are known (non-zero in game.h). */
@@ -26,6 +28,7 @@ static void frame_hook(void)
     remap_frame();
     controls_frame();
     indicator_frame();
+    boost_frame();
     probe_frame();
 }
 
@@ -56,4 +59,6 @@ void mod_init(void)
     log_msg("controls: TURN->Guard, lane switch = Guard+attack, turn after %d frames of back",
             TURN_DELAY_FRAMES);
     indicator_install();
+    boost_install();
+    overlay_install();
 }

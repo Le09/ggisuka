@@ -66,7 +66,7 @@ static uint16_t parse_action(const char *key)
     return bits;
 }
 
-static void ini_path(char *out, size_t n)
+void ini_path(char *out, size_t n)
 {
     DWORD len = GetModuleFileNameA(NULL, out, (DWORD)n);
     char *slash = (len && len < n) ? strrchr(out, '\\') : NULL;

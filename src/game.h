@@ -20,6 +20,24 @@
 #define GGDX_FN_GUARD_DIR      0x0047F7E0u /* [C] EAX=player: facing-relative pad bits (uses +2/+3 facing) */
 #define GGDX_SCENE             0x0060BFB4u /* [C] int, scene switch in FUN_00487490: 0 = VS battle */
 #define SCENE_BOOST            0x25        /* [C] GG Boost gameplay (FUN_004A1190) */
+#define SCENE_VS               0x00        /* [C] VS battle */
+#define SCENE_RUN              0x01        /* [C] runs the current screen task (title, menus...) */
+#define SCENE_TITLE_BOOT       0x06        /* [C] starts the title task (0x4C8F30), first time */
+#define SCENE_TITLE            0x08        /* [C] starts the title task again (back to title) */
+
+/* Drawing. Sprites are queued during the frame and drawn, sorted, by
+ * FUN_004D10D0, called from the frame tick (even frames). */
+#define GGDX_CALL_RENDER       0x004EC01Cu /* [C] `call 0x4D10D0` in the frame tick */
+#define GGDX_FN_RENDER         0x004D10D0u /* [C] BeginScene, sort + draw the queued sprites.
+                                              The tick then jumps to 0x4E98B0: EndScene, Present. */
+#define GGDX_D3D_DEVICE        0x0060C0FCu /* [C] IDirect3DDevice8 * */
+#define GGDX_FN_TEXT           0x004D4420u /* [C] debug text: EAX = ASCII string; cdecl x, y,
+                                              prio, float scale, font. Used by the DEV MENU. */
+
+/* GG Boost stages. */
+#define GGDX_STAGE             0x0060BFA4u /* [C] int, current stage; set by FUN_004661E0 (EAX) */
+#define GGDX_BOOST_FIRST_STAGE 0x004A0B11u /* [C] `mov eax,1` before 0x4661E0 in Boost new game */
+#define BOOST_STAGES           5           /* [C] stage 5 is the last (ending check) */
 #define GGDX_FN_HIT_RESOLVE    0x00458930u /* [C] cdecl(defender): pending hit -> guard/hit, reads +0x22 guard bits */
 #define GGDX_FN_BUILD_GP_PAD   0x0047F5E0u /* [C] EAX/ESI=player: RAW_PAD -> GP_PAD, L/R swapped by facing */
 

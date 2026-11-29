@@ -2,7 +2,7 @@
 CC      := i686-w64-mingw32-gcc
 CFLAGS  := -O2 -Wall -Wextra -std=c11 -fno-stack-protector
 LDFLAGS := -shared -static-libgcc -Wl,--kill-at -Wl,--enable-stdcall-fixup -s
-LDLIBS  := -lkernel32 -luser32
+LDLIBS  := -lkernel32 -luser32 -lgdi32
 
 GAME_DIR ?= $(HOME)/.local/share/Steam/steamapps/common/GUILTY GEAR ISUKA
 
@@ -20,7 +20,7 @@ COMPAT_DIR ?= $(STEAM_DIR)/steamapps/compatdata/267900
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 DIST    := build/isuka-mod-$(VERSION).zip
 
-.PHONY: all clean install uninstall map dist
+.PHONY: all clean install uninstall map dist FORCE
 
 all: $(DLL) $(MAPPER)
 
@@ -31,10 +31,21 @@ build:
 	mkdir -p build
 
 build/%.o: src/%.c $(wildcard src/*.h) | build
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -Ibuild -c $< -o $@
 
 build/%.o: src/%.S | build
 	$(CC) -c $< -o $@
+
+# Version label (+R.<git describe>): rewritten only when it changes.
+build/version.h: FORCE | build
+	@echo '#define MOD_VERSION "$(VERSION)"' > $@.tmp
+	@cmp -s $@.tmp $@ && rm -f $@.tmp || mv $@.tmp $@
+build/overlay.o: build/version.h
+FORCE:
+
+build/assets.o: build/plusr.bin
+build/plusr.bin: assets/plusr.png tools/logo/pack.py | build
+	python3 tools/logo/pack.py $< $@
 
 $(DLL): $(OBJS) src/dinput8.def
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) src/dinput8.def $(LDLIBS)
