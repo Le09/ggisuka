@@ -31,9 +31,8 @@ extern const uint32_t g_logo_img[]; /* assets.S: width, height, BGRA pixels */
 
 static int g_show_logo = 1, g_show_version = 1;
 static int g_cx = 470, g_cy = 330, g_width = 240;
-static int g_last_scene = -1, g_setup_scene = -1;
+static int g_last_scene = -1;
 static int g_fade;     /* frames the logo has been visible, for the fade-in */
-static int g_dismissed; /* a button was pressed on this title screen */
 
 typedef struct {
     IDirect3DTexture8 *tex;
@@ -269,27 +268,31 @@ static void draw_image(IDirect3DDevice8 *dev, const image_t *img, float x0, floa
     IDirect3DDevice8_DrawPrimitiveUP(dev, D3DPT_TRIANGLESTRIP, 2, v, sizeof v[0]);
 }
 
-/* Title screen: the screen task that scene 06 (boot) or 08 (back to title)
- * starts, while scene 01 runs it. */
-static int on_title(int scene)
+/* "PRESS START BUTTON" screen: FUN_004C92C0 loops a frame at a time until
+ * Start (main menu) or a timeout (demo), calling 0x4794B0(0x17C) each pass.
+ * Those two calls go through title_thunk (thunks.S), which counts them. */
+volatile uint32_t g_title_calls;
+uint32_t g_title_target = GGDX_FN_TITLE_LOOP_DRAW;
+void title_thunk(void); /* thunks.S */
+static uint32_t g_title_seen;
+static int g_title_left; /* renders left before the logo goes */
+
+static int on_title(void)
 {
+    int scene = *(const int *)GGDX_SCENE;
     if (scene != g_last_scene) {
         log_msg("scene %02x", scene);
         g_last_scene = scene;
-        if (scene != SCENE_RUN)
-            g_setup_scene = scene;
     }
-    return (scene == SCENE_RUN || scene == SCENE_TITLE_BOOT || scene == SCENE_TITLE) &&
-           (g_setup_scene == SCENE_TITLE_BOOT || g_setup_scene == SCENE_TITLE);
-}
-
-/* Any button (not a direction) pressed on any pad this frame. */
-static int button_pressed(void)
-{
-    for (int i = 0; i < 4; i++)
-        if (RAW_PAD[i].pressed & ~PAD_DIRS & 0xFFFF)
-            return 1;
-    return 0;
+    /* Still in the loop if it ran since the last render (a few renders of
+     * slack: WM_PAINT also renders, between two passes of the loop). */
+    if (g_title_calls != g_title_seen) {
+        g_title_seen = g_title_calls;
+        g_title_left = 4;
+    } else if (g_title_left > 0) {
+        g_title_left--;
+    }
+    return g_title_left > 0;
 }
 
 static int __cdecl render_hook(void)
@@ -297,16 +300,11 @@ static int __cdecl render_hook(void)
     int ret = ((render_fn)GGDX_FN_RENDER)(); /* game sprites, scene still open */
     IDirect3DDevice8 *dev = *(IDirect3DDevice8 **)GGDX_D3D_DEVICE;
 
-    /* The logo goes away as soon as a button is pressed on the title: the
-     * title's exit effect reuses the last frames, which ghosted it. */
     int logo = 0;
-    if (!on_title(*(const int *)GGDX_SCENE)) {
+    if (!on_title()) {
         g_fade = 0;
-        g_dismissed = 0;
     } else {
-        if (button_pressed())
-            g_dismissed = 1;
-        logo = g_show_logo && !g_dismissed;
+        logo = g_show_logo;
         if (logo && g_fade < 20)
             g_fade++;
     }
@@ -349,6 +347,18 @@ void overlay_install(void)
         g_cx = (int)GetPrivateProfileIntA("overlay", "x", g_cx, path);
         g_cy = (int)GetPrivateProfileIntA("overlay", "y", g_cy, path);
         g_width = (int)GetPrivateProfileIntA("overlay", "width", g_width, path);
+    }
+
+    for (unsigned i = 0; i < 2; i++) {
+        uintptr_t site = i ? GGDX_CALL_TITLE_LOOP2 : GGDX_CALL_TITLE_LOOP1;
+        const uint8_t *p = (const uint8_t *)site;
+        int32_t rel;
+        memcpy(&rel, p + 1, 4);
+        if (p[0] != 0xE8 || site + 5 + (uintptr_t)rel != GGDX_FN_TITLE_LOOP_DRAW ||
+            !patch_call(site, (void *)title_thunk, NULL)) {
+            log_msg("overlay: unexpected title call at %08x, logo off", site);
+            g_show_logo = 0;
+        }
     }
 
     /* Both places that draw the sprite list and present: the frame tick, and

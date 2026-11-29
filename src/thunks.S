@@ -74,3 +74,10 @@ _hit_entry_thunk:
     push    ebp                  /*           55 */
     jmp     dword ptr [_g_hit_cont]
 
+
+/* Replaces the two `call 0x4794B0` in the PRESS START loop (FUN_004C92C0):
+ * count the pass, then go on to the original with every register intact. */
+    .globl _title_thunk
+_title_thunk:
+    inc     dword ptr [_g_title_calls]
+    jmp     dword ptr [_g_title_target]  /* not via a register: EAX may be an argument */

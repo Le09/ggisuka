@@ -25,6 +25,12 @@
 #define SCENE_TITLE_BOOT       0x06        /* [C] starts the title task (0x4C8F30), first time */
 #define SCENE_TITLE            0x08        /* [C] starts the title task again (back to title) */
 
+/* "PRESS START BUTTON" screen: FUN_004C92C0, a task that loops one frame at a
+ * time until Start (-> main menu task 0x4B2A50) or 900 frames (-> demo). */
+#define GGDX_CALL_TITLE_LOOP1   0x004C9420u /* [C] `call 0x4794B0` (0x17C), first pass */
+#define GGDX_CALL_TITLE_LOOP2   0x004C9466u /* [C] same, every later pass */
+#define GGDX_FN_TITLE_LOOP_DRAW 0x004794B0u
+
 /* Drawing. Sprites are queued during the frame and drawn, sorted, by
  * FUN_004D10D0, called from the frame tick (even frames). */
 #define GGDX_CALL_RENDER       0x004EC01Cu /* [C] `call 0x4D10D0` in the frame tick */
