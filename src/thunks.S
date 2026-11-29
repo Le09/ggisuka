@@ -81,3 +81,24 @@ _hit_entry_thunk:
 _title_thunk:
     inc     dword ptr [_g_title_calls]
     jmp     dword ptr [_g_title_target]  /* not via a register: EAX may be an argument */
+
+/* Replaces `call 0x4661E0` (EAX = stage) in the Boost new run (0x4A0B30):
+ * arm the chosen start section for this run's first stage. */
+    .globl _boost_newrun_thunk
+_boost_newrun_thunk:
+    push    eax
+    mov     eax, [_g_boost_section]
+    mov     [_g_section_once], eax
+    pop     eax
+    jmp     dword ptr [_g_set_stage_fn]
+
+/* Replaces `mov [0x650214],eax` (eax = 1) at each stage start (0x4A0BEC):
+ * write the armed section instead, then disarm (back to 1). */
+    .globl _boost_section_thunk
+_boost_section_thunk:
+    push    eax
+    mov     eax, [_g_section_once]
+    mov     [0x00650214], eax
+    mov     dword ptr [_g_section_once], 1
+    pop     eax
+    ret

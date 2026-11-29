@@ -28,9 +28,12 @@ joystick = 1
 [player2]
 joystick = 2
 
-; GG Boost: stage a new run starts on (1-5). F7 in the menus changes it.
+; GG Boost: where a new run starts. Stage 1-5, section 1-5 (5 = the boss).
+; Later stages start at section 1. To change it in the game: put the main menu
+; cursor on GG Boost and press Select (or F7 in any menu).
 [boost]
 start_stage = 1
+start_section = 1
 
 ; Drawn over the game: the +R logo on the title screen, and "+R.<version>" in
 ; the lower right corner. 0 hides either. x, y = logo centre, width = logo

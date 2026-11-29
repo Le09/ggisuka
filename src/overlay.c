@@ -23,6 +23,7 @@
 #include "overlay.h"
 #include "patch.h"
 #include "remap.h"
+#include "boost.h"
 #include "version.h" /* build/version.h, from git describe */
 
 #define VERSION_TEXT "+R." MOD_VERSION
@@ -41,9 +42,26 @@ typedef struct {
     float tu, tv;          /* image size inside the (power-of-two) texture */
     int failed;
 } image_t;
-static image_t g_logo, g_ver;
+static image_t g_logo, g_ver, g_menu, g_hint;
+static int g_menu_version, g_hint_version;
 
 typedef int(__cdecl *render_fn)(void);
+
+static int image_upload(image_t *img, IDirect3DDevice8 *dev, const uint8_t *px, unsigned w,
+                        unsigned h);
+
+/* (Re)upload a picture that changes (menu, hint) when its version moves. */
+static int image_refresh(image_t *img, int *have, IDirect3DDevice8 *dev, int version,
+                         const uint8_t *px, unsigned w, unsigned h)
+{
+    if (version == *have && img->dev == dev && img->tex)
+        return 1;
+    if (img->tex && img->dev == dev)
+        IDirect3DTexture8_Release(img->tex);
+    img->tex = NULL;
+    *have = image_upload(img, dev, px, w, h) ? version : 0;
+    return *have != 0;
+}
 
 static unsigned pow2(unsigned v)
 {
@@ -309,7 +327,13 @@ static int __cdecl render_hook(void)
             g_fade++;
     }
     int ver = g_show_version;
-    if (!dev || !(logo || ver))
+    const uint8_t *menu_px;
+    unsigned menu_w, menu_h;
+    int menu = boost_menu_image(&menu_px, &menu_w, &menu_h);
+    const uint8_t *hint_px;
+    unsigned hint_w, hint_h;
+    int hint = boost_hint_image(&hint_px, &hint_w, &hint_h);
+    if (!dev || !(logo || ver || menu || hint))
         return ret;
 
     D3DVIEWPORT8 vp;
@@ -320,7 +344,11 @@ static int __cdecl render_hook(void)
         logo = 0;
     if (ver && !version_ready(dev))
         ver = 0;
-    if (!(logo || ver) || !states_push(dev))
+    if (menu && !image_refresh(&g_menu, &g_menu_version, dev, menu, menu_px, menu_w, menu_h))
+        menu = 0;
+    if (hint && !image_refresh(&g_hint, &g_hint_version, dev, hint, hint_px, hint_w, hint_h))
+        hint = 0;
+    if (!(logo || ver || menu || hint) || !states_push(dev))
         return ret;
     if (logo) {
         float w = g_width * sx, h = g_width * ((float)g_logo.h / g_logo.w) * sy;
@@ -332,6 +360,18 @@ static int __cdecl render_hook(void)
         float w = g_ver.w * 0.5f * sy, h = g_ver.h * 0.5f * sy;
         draw_image(dev, &g_ver, vp.X + vp.Width - w - 6 * sx, vp.Y + vp.Height - h - 4 * sy, w, h,
                    220);
+    }
+    if (hint) {
+        /* 640x480 units, centred near the bottom. */
+        float w = g_hint.w * sx, h = g_hint.h * sy;
+        draw_image(dev, &g_hint, vp.X + (vp.Width - w) / 2, vp.Y + vp.Height - h - 34 * sy, w, h,
+                   255);
+    }
+    if (menu) {
+        /* Laid out in 640x480 units, centred. */
+        float w = g_menu.w * sx, h = g_menu.h * sy;
+        draw_image(dev, &g_menu, vp.X + (vp.Width - w) / 2, vp.Y + (vp.Height - h) / 2, w, h,
+                   255);
     }
     states_pop(dev);
     return ret;

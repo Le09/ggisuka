@@ -47,6 +47,18 @@
 #define GGDX_STAGE             0x0060BFA4u /* [C] int, current stage; set by FUN_004661E0 (EAX) */
 #define GGDX_BOOST_FIRST_STAGE 0x004A0B11u /* [C] `mov eax,1` before 0x4661E0 in Boost new game */
 #define BOOST_STAGES           5           /* [C] stage 5 is the last (ending check) */
+#define BOOST_SECTIONS         5           /* [C] per-stage table 0x5F0274: 5 entries, the 5th
+                                              flagged 2 (boss) */
+#define GGDX_CALL_BOOST_SET_STAGE 0x004A0B30u /* [C] `call 0x4661E0` in the Boost new run */
+#define GGDX_FN_SET_STAGE      0x004661E0u /* [C] EAX = stage */
+/* Main menu: one global menu object, state machine FUN_004BCD00. */
+#define GGDX_MENU_STATE        0x0060706Cu /* [I] int, main menu task state (task 0x4B2A50) */
+#define GGDX_MENU_CURSOR       0x00607084u /* [I] int, main menu cursor, 0.. left to right */
+#define MENU_STATE_MAIN        4           /* [I] the mode list is up and takes input */
+#define MENU_ITEM_BOOST        4           /* [I] cursor 4 -> GG Boost (log: 4, then scene 2f, 28) */
+#define GGDX_BOOST_SECTION     0x00650214u /* [C] int, current section of the stage, 1-5 */
+#define GGDX_BOOST_SECTION_WRITE 0x004A0BECu /* [C] `mov [0x650214],eax` (eax = 1), stage start
+                                                (FUN_004A0BB0, scene 0x21) */
 #define GGDX_FN_HIT_RESOLVE    0x00458930u /* [C] cdecl(defender): pending hit -> guard/hit, reads +0x22 guard bits */
 #define GGDX_FN_BUILD_GP_PAD   0x0047F5E0u /* [C] EAX/ESI=player: RAW_PAD -> GP_PAD, L/R swapped by facing */
 
@@ -70,6 +82,7 @@ typedef struct {
 /* Pad bits (16-bit). Directions absolute in RAW_PAD, facing-relative in GP_PAD. */
 #define PAD_SELECT 0x0100u /* [I] */
 #define PAD_START  0x0800u /* [I] menus advance on it */
+#define PAD_CONFIRM 0x0840u /* [C] what the DEV MENU accepts as "OK" (Start, or 0x40) */
 #define PAD_UP     0x1000u /* [C] */
 #define PAD_RIGHT  0x2000u /* [C] GP_PAD: FORWARD */
 #define PAD_DOWN   0x4000u /* [C] */
