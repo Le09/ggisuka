@@ -33,6 +33,7 @@ and close the mapper. The new buttons work right away.
   back keeping your facing, but attacks from behind hit you.
 - **Directions**: you walk and face where you press.
 - **Guard + P / S / H**: lane moves.
+- **Guard + K**: Back Attack.
 - **Guard + two attack buttons**: Faultless Defense.
 - **GG Boost mode**: Guard + direction = quick dash. Jump has its own button.
 - **GG Boost start point**: in the main menu, on GG Boost, press **Select**

@@ -168,6 +168,7 @@ typedef struct {
 #define EXT_OFF_TURN   EXT_OFF_BTN4
 #define EXT_OFF_BTN5   0x50 /* [C] 6th button (default 0x04): Jump in Boost (FUN_00481090 -> FUN_00489AF0) */
 #define EXT_OFF_TENSION 0x00 /* [C] u16, 10000 = full; FD drains 25/frame */
+#define EXT_OFF_NO_TENSION 0xDC /* [C] u8, set: tension reads as 0 (0x460960) */
 #define EXT_OFF_IS_CPU 0x9D /* [I] u8, nonzero takes the CPU/replay input path */
 
 /* Player slots can stay "active" with garbage data (e.g. after a GG Boost game

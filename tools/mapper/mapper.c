@@ -41,7 +41,7 @@ static const action_t g_act[] = {
     {"K", "K", "Kick", "", RGBX(0x4FA3FF)},
     {"S", "S", "Slash", "", RGBX(0x4FD18B)},
     {"H", "H", "Heavy Slash", "", RGBX(0xFF5A5A)},
-    {"T", "T", "Guard", "The old Turn button. Lane moves: Guard + P / S / H", RGBX(0xFFD34D)},
+    {"T", "T", "Guard", "The old Turn button. Lane moves: Guard + P / S / H. Back Attack: Guard + K", RGBX(0xFFD34D)},
     {"JUMP", "J", "Jump", "GG Boost mode only (6th KEY CONFIG button)", RGBX(0xB27CFF)},
     {"START", "ST", "Start", "Pause / menus", RGBX(0x9AA3B2)},
     {"SELECT", "SE", "Select", "Shows your player wing", RGBX(0x9AA3B2)},

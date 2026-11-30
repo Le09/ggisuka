@@ -28,6 +28,10 @@ joystick = 1
 [player2]
 joystick = 2
 
+; Guard + K = Back Attack (K+S). 0 sends T+K instead, as the original Turn did.
+[controls]
+guard_k = 1
+
 ; GG Boost: where a new run starts. Stage 1-5, section 1-5 (5 = the boss).
 ; Later stages start at section 1. To change it in the game: put the main menu
 ; cursor on GG Boost and press Select (or F7 in any menu).

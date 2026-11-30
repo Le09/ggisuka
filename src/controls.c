@@ -5,6 +5,7 @@
 #include "game.h"
 #include "log.h"
 #include "patch.h"
+#include "remap.h"
 
 /* Per-controller state. Indexed by RAW_PAD index (player+0x1F). */
 typedef struct {
@@ -12,6 +13,7 @@ typedef struct {
     int back_frames;     /* consecutive frames of "back" held in a turnable state */
     int lane_wait;       /* 0 idle, 1..LANE_WAIT_FRAMES waiting for a 2nd button, >W done */
     uint32_t lane_atk;   /* attack bit that started the wait */
+    int fd_lock;         /* FD done: attack buttons stay off until all released */
 } ctl_t;
 
 static ctl_t g_ctl[4];
@@ -20,6 +22,7 @@ static int g_guard_held[4];
 static int g_guard_walk_back[4]; /* Guard + back held this frame */
 static int g_toggle_down;
 static int g_boost_logged[4];
+static int g_guard_k_back_attack = 1; /* [controls] guard_k: Guard + K = Back Attack (K+S) */
 
 static int turnable(uint16_t act)
 {
@@ -35,13 +38,11 @@ static void update_player(int i, uint8_t *pl)
     if (!ext || ext[EXT_OFF_IS_CPU])
         return;
 
-    uint32_t turn_mask, atk_mask = 0;
+    uint32_t turn_mask, atk_mask = 0, btn[4]; /* P K S H, as KEY CONFIG assigns them */
     memcpy(&turn_mask, ext + EXT_OFF_TURN, 4);
-    for (int b = 0; b < 4; b++) {
-        uint32_t m;
-        memcpy(&m, ext + EXT_OFF_BTN0 + 4 * b, 4);
-        atk_mask |= m;
-    }
+    memcpy(btn, ext + EXT_OFF_BTN0, sizeof btn);
+    for (int b = 0; b < 4; b++)
+        atk_mask |= btn[b];
     atk_mask &= ~turn_mask;
     if (!turn_mask)
         return;
@@ -62,8 +63,11 @@ static void update_player(int i, uint8_t *pl)
     uint32_t out = phys & ~turn_mask;
 
     /* ...except Guard + attack buttons:
-     *   two attack buttons  -> FD: send back + the buttons (native FD input)
-     *   one attack button   -> lane move: TURN + that button, as in the original.
+     *   two attack buttons  -> FD: send back + P+K, whichever two were pressed.
+     *                          The game's FD wants two of P/K/H or P+S (0x4813A0),
+     *                          so K+S or S+H would walk back or Dust instead.
+     *   one attack button   -> lane move: TURN + that button, as in the original;
+     *                          K (no native T+K move) -> Back Attack: K+S, no TURN.
      * Both start with one button, so a single press is held back for up to
      * LANE_WAIT_FRAMES waiting for a second one. */
     uint32_t atk_held = phys & atk_mask;
@@ -71,8 +75,14 @@ static void update_player(int i, uint8_t *pl)
     if (!guard) {
         c->lane_wait = 0;
     } else if (n_atk >= 2) {
-        out = (out & ~(PAD_LEFT | PAD_RIGHT)) | back;
+        int16_t tension;
+        memcpy(&tension, ext + EXT_OFF_TENSION, 2);
+        out &= ~(PAD_LEFT | PAD_RIGHT | atk_mask);
+        if (tension >= 1 && !ext[EXT_OFF_NO_TENSION]) /* as 0x461820: FD needs >= 1 */
+            out |= back | btn[0] | btn[1];
+        /* else: no FD possible, just Guard (no back: that would walk) */
         c->lane_wait = LANE_WAIT_FRAMES + 1; /* consumed: no lane move */
+        c->fd_lock = 1;
     } else if (c->lane_wait == 0 && atk_press) {
         c->lane_wait = 1;
         c->lane_atk = atk_press;
@@ -82,12 +92,26 @@ static void update_player(int i, uint8_t *pl)
             c->lane_wait++;
             out &= ~atk_mask;
         } else {
-            out |= turn_mask | c->lane_atk; /* commit (also if already released) */
+            /* commit (also if already released) */
+            if (g_guard_k_back_attack && btn[1] && c->lane_atk == (btn[1] & atk_mask)) {
+                out |= btn[1] | btn[2];
+                log_msg("ctl P%d back attack (Guard + K)", i);
+            } else {
+                out |= turn_mask | c->lane_atk;
+                log_msg("ctl P%d lane move (atk %04x)", i, c->lane_atk);
+            }
             c->lane_wait = LANE_WAIT_FRAMES + 1;
-            log_msg("ctl P%d lane move (atk %04x)", i, c->lane_atk);
         }
     } else if (n_atk == 0) {
         c->lane_wait = 0;
+    }
+    /* After FD the game was sent P+K, not the buttons really held: letting go
+     * of one would show the other as a fresh press (an attack). */
+    if (c->fd_lock && !(guard && n_atk >= 2)) {
+        if (n_atk == 0)
+            c->fd_lock = 0;
+        else
+            out &= ~atk_mask;
     }
 
     /* Guard + forward does nothing (no walk). Forward still goes through with
@@ -242,6 +266,12 @@ void hit_entry_thunk(void); /* thunks.S */
 
 void controls_install(void)
 {
+    char path[MAX_PATH];
+    ini_path(path, sizeof path);
+    if (path[0])
+        g_guard_k_back_attack = (int)GetPrivateProfileIntA("controls", "guard_k", 1, path);
+    log_msg("controls: Guard + K = %s", g_guard_k_back_attack ? "Back Attack" : "T+K");
+
     /* 0x480009: E8 call 0x47F7E0, inside the guard decision 0x47FFF0. */
     const uint8_t *p = (const uint8_t *)GGDX_CALL_GUARD_DIR;
     int32_t rel;
