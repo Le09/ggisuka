@@ -121,9 +121,11 @@ static void update_player(int i, uint8_t *pl)
         out &= ~fwd;
     g_guard_walk_back[i] = guard && (dirs & back) && !(dirs & (fwd | PAD_DOWN));
 
-    /* S5, GG Boost: T + direction is the native quick dash, so Guard + a
-     * direction sends a one-frame TURN press with that direction, when Guard
-     * or a direction goes down. Back is facing-relative (keeps orientation).
+    /* S5, GG Boost: T + direction is the native quick dash, so Guard +
+     * forward sends a one-frame TURN press with forward, when Guard or the
+     * direction goes down. Guard + back is left alone: it walks back (facing
+     * kept), and 44 is the game's own back dash (0x147; Boost has no regular
+     * backdash).
      * (The 6th KEY CONFIG button, ext+0x50, is Jump in Boost: FUN_00489AF0.) */
     int boost = *(const int *)GGDX_SCENE == SCENE_BOOST;
     if (boost) {
@@ -134,12 +136,12 @@ static void update_player(int i, uint8_t *pl)
             log_msg("boost P%d masks P=%x K=%x S=%x H=%x T=%x jump=%x", i, m[0], m[1], m[2],
                     m[3], m[4], m[5]);
         }
-        uint32_t lr = dirs & (PAD_LEFT | PAD_RIGHT);
+        uint32_t lr = dirs & fwd;
         int guard_press = guard && !(c->prev_phys & turn_mask);
         int dir_press = (lr & ~c->prev_phys) != 0;
         if (guard && lr && (guard_press || dir_press) && n_atk == 0) {
             out |= turn_mask | lr; /* lr: forward was stripped above (Guard + forward) */
-            log_msg("ctl P%d boost dash (%s)", i, lr == back ? "back" : "forward");
+            log_msg("ctl P%d boost dash (forward)", i);
         }
     } else {
         g_boost_logged[i] = 0;
@@ -150,10 +152,9 @@ static void update_player(int i, uint8_t *pl)
      * leaves the double-tap to the game, so backdash (S2) is untouched. */
     /* In Boost, T + direction is the dash: the injected TURN goes out with
      * no left/right on that frame, so it is a plain turn. */
-    /* Boost turns at once: its dashes are Guard + direction, and the guard
-     * window matters less against CPU enemies. The turn frame replaces the
-     * first frame of back (no walk-back start, no stop in the middle). */
-    int delay = boost ? 1 : TURN_DELAY_FRAMES;
+    /* Boost waits too, so a quick 44 reaches the game (its back dash)
+     * instead of turning on the first 4. */
+    int delay = TURN_DELAY_FRAMES;
     if (!guard && dirs == back && turnable(act)) {
         if (++c->back_frames == delay) {
             out |= turn_mask;

@@ -35,7 +35,8 @@ and close the mapper. The new buttons work right away.
 - **Guard + P / S / H**: lane moves.
 - **Guard + K**: Back Attack.
 - **Guard + two attack buttons**: Faultless Defense.
-- **GG Boost mode**: Guard + direction = quick dash. Jump has its own button.
+- **GG Boost mode**: Guard + forward = quick dash. Guard + back walks back;
+  tap back twice for the back dash. Jump has its own button.
 - **GG Boost start point**: in the main menu, on GG Boost, press **Select**
   (or **F7** in any menu) to pick the stage and section a run starts on.
 - **F8** turns the new controls on and off, to compare.
